@@ -1,0 +1,10 @@
+node_modules
+dist
+.DS_Store
+*.local
+
+# Original Merc_TV Sketchfab archive and unpacked source (keep only slimmed public/models/ml-w166.glb)
+ml-w166-source-merc_tv.zip
+model/
+scene.gltf
+scene.bin
