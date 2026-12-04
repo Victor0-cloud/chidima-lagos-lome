@@ -214,15 +214,15 @@ function drawStyledPortrait(canvas: HTMLCanvasElement, isUju: boolean): void {
   if (img) {
     const iw = img.naturalWidth;
     const ih = img.naturalHeight;
-    // Tight circular crops matching the supplied Jamestown Chidima & Uju reference image
-    const sx = isUju ? iw * 0.515 : iw * 0.255;
-    const sy = isUju ? ih * 0.115 : ih * 0.13;
+    // Left character = Uju (female, purple pants); Right character = Chidima (male, dark pants + purple vest)
+    const sx = isUju ? iw * 0.255 : iw * 0.515;
+    const sy = isUju ? ih * 0.13 : ih * 0.115;
     const sw = iw * 0.285;
     const sh = ih * 0.285;
     g.drawImage(img, sx, sy, sw, sh, cx - rad, cy - rad, rad * 2, rad * 2);
   } else {
-    // Immediate vector fallback styled like Chidima / Uju (rainbow hair + orange/purple hoodie, zero bearded green cap)
-    g.fillStyle = isUju ? '#5b21b6' : '#0284c7';
+    // Immediate vector fallback before image loads: Uju (purple bow + purple pants) vs Chidima (purple vest + rainbow braids)
+    g.fillStyle = isUju ? '#7e22ce' : '#1e293b';
     g.fillRect(0, 0, w, h);
     g.fillStyle = '#ea580c';
     g.fillRect(cx - rad * 0.72, cy + rad * 0.22, rad * 1.44, rad * 0.9);
@@ -246,7 +246,7 @@ function drawStyledPortrait(canvas: HTMLCanvasElement, isUju: boolean): void {
   g.restore();
 
   g.save();
-  g.strokeStyle = isUju ? '#7e22ce' : '#f97316';
+  g.strokeStyle = isUju ? '#9333ea' : '#f97316';
   g.lineWidth = 3;
   g.beginPath();
   g.arc(cx, cy, rad - 0.5, 0, Math.PI * 2);
@@ -259,20 +259,154 @@ function drawStyledPortrait(canvas: HTMLCanvasElement, isUju: boolean): void {
   g.restore();
 }
 
+function drawDuoPortrait(canvas: HTMLCanvasElement): void {
+  const g = canvas.getContext('2d');
+  if (!g) return;
+  const w = canvas.width;
+  const h = canvas.height;
+  g.clearRect(0, 0, w, h);
+
+  const img = ensureHeroPortraitImage(() => {
+    drawDuoPortrait(canvas);
+  });
+
+  const cx = w * 0.5;
+  const cy = h * 0.5;
+  const rad = Math.min(w, h) * 0.46;
+
+  g.save();
+  g.beginPath();
+  g.arc(cx, cy, rad, 0, Math.PI * 2);
+  g.closePath();
+  g.clip();
+  if (img) {
+    const iw = img.naturalWidth;
+    const ih = img.naturalHeight;
+    g.drawImage(img, iw * 0.18, ih * 0.09, iw * 0.64, ih * 0.36, cx - rad, cy - rad, rad * 2, rad * 2);
+  } else {
+    g.fillStyle = '#ea580c';
+    g.fillRect(0, 0, w, h);
+  }
+  g.restore();
+
+  g.save();
+  g.strokeStyle = '#facc15';
+  g.lineWidth = 2.8;
+  g.beginPath();
+  g.arc(cx, cy, rad - 0.5, 0, Math.PI * 2);
+  g.stroke();
+  g.restore();
+}
+
+function paintLocalNpcIcon(
+  canvas: HTMLCanvasElement,
+  roleText: string,
+  customShirt?: string,
+  customHat?: string,
+): void {
+  const g = canvas.getContext('2d');
+  if (!g) return;
+  const w = canvas.width;
+  const h = canvas.height;
+  g.clearRect(0, 0, w, h);
+
+  const low = roleText.toLowerCase();
+  let hatMain = customHat || '#facc15';
+  let hatBand = '#111827';
+  let shirt = customShirt || '#16a34a';
+  if (!customShirt && (low.includes('fix') || low.includes('mechanic') || low.includes('car'))) {
+    hatMain = '#2563eb';
+    hatBand = '#dbeafe';
+    shirt = '#1e3a8a';
+  } else if (!customShirt && (low.includes('border') || low.includes('window') || low.includes('officer') || low.includes('papers'))) {
+    hatMain = '#1e293b';
+    hatBand = '#fbbf24';
+    shirt = '#334155';
+  } else if (!customShirt && (low.includes('pump') || low.includes('fuel') || low.includes('petrol'))) {
+    hatMain = '#059669';
+    hatBand = '#fef08a';
+    shirt = '#065f46';
+  } else if (!customShirt && low.includes('uncle')) {
+    hatMain = '#991b1b';
+    hatBand = '#fbbf24';
+    shirt = '#7c2d12';
+  }
+
+  g.save();
+  g.fillStyle = shirt;
+  g.strokeStyle = '#14233b';
+  g.lineWidth = 2.2;
+  g.beginPath();
+  g.roundRect(6, h - 20, w - 12, 22, 9);
+  g.fill();
+  g.stroke();
+
+  g.fillStyle = '#6f4228';
+  g.fillRect(w * 0.5 - 5, h - 25, 10, 8);
+
+  g.beginPath();
+  g.arc(w * 0.5, h * 0.46, 14.5, 0, Math.PI * 2);
+  g.fillStyle = '#78472a';
+  g.fill();
+  g.stroke();
+
+  g.fillStyle = hatMain;
+  g.beginPath();
+  g.arc(w * 0.5, h * 0.38, 15, Math.PI, Math.PI * 2);
+  g.closePath();
+  g.fill();
+  g.stroke();
+
+  g.fillStyle = hatBand;
+  g.fillRect(w * 0.5 - 15, h * 0.36, 30, 4.5);
+
+  g.fillStyle = '#ffffff';
+  g.beginPath();
+  g.arc(w * 0.5 - 5, h * 0.46, 3, 0, Math.PI * 2);
+  g.arc(w * 0.5 + 5.5, h * 0.46, 3, 0, Math.PI * 2);
+  g.fill();
+
+  g.fillStyle = '#0f172a';
+  g.beginPath();
+  g.arc(w * 0.5 - 4.2, h * 0.46, 1.5, 0, Math.PI * 2);
+  g.arc(w * 0.5 + 6.3, h * 0.46, 1.5, 0, Math.PI * 2);
+  g.fill();
+
+  g.fillStyle = '#ffffff';
+  g.beginPath();
+  g.arc(w * 0.5 + 0.5, h * 0.54, 4.8, 0.08 * Math.PI, 0.92 * Math.PI);
+  g.closePath();
+  g.fill();
+  g.restore();
+}
+
 function paintPeekingGuy(
   canvas: HTMLCanvasElement,
   roleText: string,
-  _customShirt?: string,
-  _customHat?: string,
+  customShirt?: string,
+  customHat?: string,
 ): void {
   const low = roleText.toLowerCase();
-  const isUju =
-    low.includes('uju') ||
-    low.includes('moussa') ||
-    low.includes('kwame') ||
-    low.includes('uncle') ||
-    low.includes('officer');
-  drawStyledPortrait(canvas, isUju);
+  const isChidima = /\bchidima\b/.test(low) && !low.includes('chidima suv') && !low.includes('car');
+  const isUju = /\buju\b/.test(low);
+  // Strictly restrict supplied Chidima & Uju images to Chidima and Uju only
+  if (isChidima && isUju) {
+    drawDuoPortrait(canvas);
+    return;
+  }
+  if (low.includes('saved preview ready')) {
+    drawDuoPortrait(canvas);
+    return;
+  }
+  if (isUju) {
+    drawStyledPortrait(canvas, true);
+    return;
+  }
+  if (isChidima) {
+    drawStyledPortrait(canvas, false);
+    return;
+  }
+  paintLocalNpcIcon(canvas, roleText, customShirt, customHat);
 }
 
 function paintSceneVisual(canvas: HTMLCanvasElement, vis: CardSceneVisual): void {
@@ -1158,11 +1292,12 @@ export function mountHud(root: HTMLElement): Hud {
       el.classList.remove('has-action');
     }
 
+    const lowSpeaker = speaker.toLowerCase();
     const portraitKey =
       whoPortrait ||
-      (speaker.toLowerCase().startsWith('chidima') && !speaker.toLowerCase().includes('car')
+      (lowSpeaker.startsWith('chidima') && !lowSpeaker.includes('car') && !lowSpeaker.includes('suv')
         ? 'chidima'
-        : speaker.toLowerCase() === 'uju'
+        : lowSpeaker.startsWith('uju')
           ? 'uju'
           : undefined);
 

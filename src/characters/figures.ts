@@ -1,95 +1,17 @@
 import * as THREE from 'three';
 
-const SKIN_CHIDIMA = 0x9b6240;
-const SKIN_UJU = 0x8d5738;
+const SKIN_CHIDIMA = 0x8d5738;
+const SKIN_UJU = 0x9b6240;
 
 /**
- * Stylized seated cabin rigs for Chidima (girl) and Uju (boy) matching the supplied reference portraits:
- * - Chidima: rainbow locs, purple bow, purple yellow-heart headphones, orange hoodie w/ purple collar, purple eyes.
- * - Uju: rainbow braids w/ gold cuffs, freckles, purple eyes, neck headphones, orange hoodie under purple vest.
+ * Stylized seated cabin rigs matching the supplied visual references & voice genders:
+ * - Chidima (male): rainbow braids crown, purple eyes, neck headphones, orange hoodie under purple vest.
+ * - Uju (female, purple pants): rainbow locs, purple bow, purple yellow-heart headphones, orange star hoodie, purple eyes.
  */
 export function makeChidima(): THREE.Group {
   const g = new THREE.Group();
   g.name = 'chidima-anudu';
   const skin = new THREE.MeshStandardMaterial({ color: SKIN_CHIDIMA, roughness: 0.5 });
-  const orangeHoodie = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.68 });
-  const purple = new THREE.MeshStandardMaterial({ color: 0x7e22ce, roughness: 0.6 });
-  const yellow = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.42 });
-
-  seatedTorso(g, orangeHoodie, skin, false);
-
-  // Purple pocket cuff + yellow chest star
-  const cuff = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 0.04), purple);
-  cuff.position.set(0, 0.27, 0.115);
-  const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.032, 0), yellow);
-  star.scale.set(1, 1, 0.35);
-  star.position.set(0.035, 0.39, 0.118);
-  g.add(cuff, star);
-
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.05, 0.08, 12), skin);
-  neck.position.set(0, 0.53, 0.015);
-  g.add(neck);
-
-  // Stylized head + rosy cheeks + purple eyes + warm grin
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.135, 22, 18), skin);
-  head.scale.set(0.98, 1.0, 0.96);
-  head.position.set(0, 0.665, 0.02);
-  g.add(head);
-
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.019, 12, 10), skin);
-  nose.position.set(0, 0.65, 0.148);
-  g.add(nose);
-
-  const smile = new THREE.Mesh(
-    new THREE.TorusGeometry(0.028, 0.007, 8, 14, Math.PI),
-    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 }),
-  );
-  smile.rotation.x = Math.PI;
-  smile.position.set(0, 0.614, 0.138);
-  g.add(smile);
-
-  purpleEyes(g, 0.674);
-
-  // Colorful rainbow locs + purple top bow
-  const rainbow = [0xec4899, 0xfacc15, 0xf97316, 0x06b6d4, 0x7c3aed].map(
-    (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.62 }),
-  );
-  for (let i = 0; i < 20; i++) {
-    const a = (i / 20) * Math.PI * 2;
-    if (Math.sin(a) > 0.5 && Math.abs(Math.cos(a)) < 0.45) continue;
-    const loc = new THREE.Mesh(new THREE.CapsuleGeometry(0.025, 0.18, 5, 8), rainbow[i % rainbow.length]);
-    loc.position.set(Math.cos(a) * 0.145, 0.68 + (i % 3) * 0.03, Math.sin(a) * 0.1 - 0.02);
-    loc.rotation.z = -Math.cos(a) * 0.48;
-    g.add(loc);
-  }
-  for (const s of [-1, 1]) {
-    const wing = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.095, 8), purple);
-    wing.rotation.z = s * (Math.PI / 2 - 0.25);
-    wing.position.set(s * 0.048, 0.835, 0.04);
-    g.add(wing);
-  }
-
-  // Over-ear purple headphones + yellow heart badge
-  const band = new THREE.Mesh(new THREE.TorusGeometry(0.148, 0.016, 8, 18, Math.PI), purple);
-  band.position.set(0, 0.68, 0.02);
-  g.add(band);
-  for (const s of [-1, 1]) {
-    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.032, 14), purple);
-    cup.rotation.z = Math.PI / 2;
-    cup.position.set(s * 0.148, 0.655, 0.02);
-    const heart = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 8), yellow);
-    heart.scale.set(0.4, 1, 1);
-    heart.position.set(s * 0.165, 0.655, 0.02);
-    g.add(cup, heart);
-  }
-
-  return g;
-}
-
-export function makeUju(): THREE.Group {
-  const g = new THREE.Group();
-  g.name = 'uju';
-  const skin = new THREE.MeshStandardMaterial({ color: SKIN_UJU, roughness: 0.5 });
   const orangeHoodie = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.68 });
   const purpleVest = new THREE.MeshStandardMaterial({ color: 0x6d28d9, roughness: 0.6 });
   const yellow = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.42 });
@@ -143,7 +65,7 @@ export function makeUju(): THREE.Group {
 
   purpleEyes(g, 0.684);
 
-  // Rainbow braided locs crown + gold cuffs
+  // Rainbow braided locs crown
   const rainbow = [0xf97316, 0x06b6d4, 0x22c55e, 0x7c3aed, 0xfacc15].map(
     (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.62 }),
   );
@@ -154,6 +76,84 @@ export function makeUju(): THREE.Group {
     braid.rotation.z = -Math.cos(a) * 0.6;
     braid.rotation.x = Math.sin(a) * 0.4;
     g.add(braid);
+  }
+
+  return g;
+}
+
+export function makeUju(): THREE.Group {
+  const g = new THREE.Group();
+  g.name = 'uju';
+  const skin = new THREE.MeshStandardMaterial({ color: SKIN_UJU, roughness: 0.5 });
+  const orangeHoodie = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.68 });
+  const purple = new THREE.MeshStandardMaterial({ color: 0x7e22ce, roughness: 0.6 });
+  const yellow = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.42 });
+
+  seatedTorso(g, orangeHoodie, skin, false);
+
+  // Purple pocket cuff + yellow chest star
+  const cuff = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 0.04), purple);
+  cuff.position.set(0, 0.27, 0.115);
+  const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.032, 0), yellow);
+  star.scale.set(1, 1, 0.35);
+  star.position.set(0.035, 0.39, 0.118);
+  g.add(cuff, star);
+
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.05, 0.08, 12), skin);
+  neck.position.set(0, 0.53, 0.015);
+  g.add(neck);
+
+  // Stylized head + purple eyes + warm grin
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.135, 22, 18), skin);
+  head.scale.set(0.98, 1.0, 0.96);
+  head.position.set(0, 0.665, 0.02);
+  g.add(head);
+
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.019, 12, 10), skin);
+  nose.position.set(0, 0.65, 0.148);
+  g.add(nose);
+
+  const smile = new THREE.Mesh(
+    new THREE.TorusGeometry(0.028, 0.007, 8, 14, Math.PI),
+    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 }),
+  );
+  smile.rotation.x = Math.PI;
+  smile.position.set(0, 0.614, 0.138);
+  g.add(smile);
+
+  purpleEyes(g, 0.674);
+
+  // Colorful rainbow locs + purple top bow
+  const rainbow = [0xec4899, 0xfacc15, 0xf97316, 0x06b6d4, 0x7c3aed].map(
+    (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.62 }),
+  );
+  for (let i = 0; i < 20; i++) {
+    const a = (i / 20) * Math.PI * 2;
+    if (Math.sin(a) > 0.5 && Math.abs(Math.cos(a)) < 0.45) continue;
+    const loc = new THREE.Mesh(new THREE.CapsuleGeometry(0.025, 0.18, 5, 8), rainbow[i % rainbow.length]);
+    loc.position.set(Math.cos(a) * 0.145, 0.68 + (i % 3) * 0.03, Math.sin(a) * 0.1 - 0.02);
+    loc.rotation.z = -Math.cos(a) * 0.48;
+    g.add(loc);
+  }
+  for (const s of [-1, 1]) {
+    const wing = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.095, 8), purple);
+    wing.rotation.z = s * (Math.PI / 2 - 0.25);
+    wing.position.set(s * 0.048, 0.835, 0.04);
+    g.add(wing);
+  }
+
+  // Over-ear purple headphones + yellow heart badge
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.148, 0.016, 8, 18, Math.PI), purple);
+  band.position.set(0, 0.68, 0.02);
+  g.add(band);
+  for (const s of [-1, 1]) {
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.032, 14), purple);
+    cup.rotation.z = Math.PI / 2;
+    cup.position.set(s * 0.148, 0.655, 0.02);
+    const heart = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 8), yellow);
+    heart.scale.set(0.4, 1, 1);
+    heart.position.set(s * 0.165, 0.655, 0.02);
+    g.add(cup, heart);
   }
 
   return g;

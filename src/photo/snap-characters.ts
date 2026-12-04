@@ -1,16 +1,15 @@
 import * as THREE from 'three';
 
 /**
- * Dedicated full-body stylized 3D CGI photo-mode character rigs for Chidima (girl) and Uju (boy),
- * faithfully matching the supplied visual references:
- * - Chidima: rainbow locs + purple bow, purple yellow-heart headphones, large purple eyes,
- *   orange star hoodie w/ purple pocket, purple cargo trousers w/ yellow straps, white/purple/yellow sneakers,
- *   purple backpack, cheerful wave & peace sign (✌️) standing head-to-toe.
- * - Uju: rainbow braided locs w/ gold braid cuffs, large purple eyes & freckles, neck lightning headphones,
+ * Dedicated full-body stylized 3D CGI photo-mode character rigs matching the supplied visual references & voices:
+ * - Chidima (male): rainbow braided locs w/ gold braid cuffs, large purple eyes & freckles, neck lightning headphones,
  *   orange hoodie under purple vest w/ yellow lightning badges, dark charcoal cargo trousers w/ yellow straps,
  *   white/purple/orange sneakers, thumbs-up (👍) standing head-to-toe.
+ * - Uju (female): rainbow locs + purple bow, purple yellow-heart headphones, large purple eyes,
+ *   orange star hoodie w/ purple pocket, purple cargo trousers w/ yellow straps, white/purple/yellow sneakers,
+ *   purple backpack, cheerful wave & peace sign (✌️) standing head-to-toe.
  *
- * Kept strictly isolated from gameplay driving rigs (`src/characters/figures.ts`).
+ * Kept strictly isolated from gameplay cabin rigs (`src/characters/figures.ts`).
  */
 
 function makeEyeTexture(freckles = false): THREE.CanvasTexture {
@@ -321,9 +320,9 @@ function buildCartoonFace(
   }
 }
 
-export function createSnapChidima(): THREE.Group {
+export function createSnapUju(): THREE.Group {
   const root = new THREE.Group();
-  root.name = 'snap-chidima-girl';
+  root.name = 'snap-uju-girl';
 
   const skin = new THREE.MeshPhysicalMaterial({ color: 0x9b6240, roughness: 0.48, clearcoat: 0.08 });
   const orangeHoodie = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.72 });
@@ -455,9 +454,9 @@ export function createSnapChidima(): THREE.Group {
   return root;
 }
 
-export function createSnapUju(): THREE.Group {
+export function createSnapChidima(): THREE.Group {
   const root = new THREE.Group();
-  root.name = 'snap-uju-boy';
+  root.name = 'snap-chidima-boy';
 
   const skin = new THREE.MeshPhysicalMaterial({ color: 0x8d5738, roughness: 0.46, clearcoat: 0.08 });
   const orangeHoodie = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.72 });
