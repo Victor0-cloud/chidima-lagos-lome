@@ -2,7 +2,7 @@ import type { Confidence, CountryId } from '../core/types';
 
 export interface Country {
   id: CountryId;
-  /** Journey order. Nigeria is 0, the departure, not one of the six crossings. */
+  /** Journey order across West Africa, Lagos (0) to Dakar (10). */
   order: number;
   name: string;
   short: string;
@@ -20,14 +20,11 @@ export interface Country {
 }
 
 /**
- * Fuel prices used by the purse.
- * Côte d'Ivoire at 905 CFA per litre, and Liberia at $5.58 per gallon of petrol,
- * are the figures called verified in the design notes.
- * "Benin cheapest, Burkina dearest" is the driver's comparison by the time the
- * journey reached Liberia (Verified as an ordering). The exact Benin, Togo,
- * Burkina, Ghana and Lagos figures are Design extrapolation so the pump can quote
- * a number. Nigeria is priced under the road countries and is not part of that
- * "cheapest / dearest" pair.
+ * West Africa launch countries (Lagos to Dakar).
+ * Côte d'Ivoire at 905 CFA per litre and Liberia at $5.58 per gallon of petrol
+ * are the verified figures from the design notes.
+ * "Benin cheapest, Burkina dearest" is preserved across the Lagos–Liberia stretch.
+ * Guinea, Mali, The Gambia, and Senegal complete the West Africa route to Dakar.
  */
 export const COUNTRIES: Country[] = [
   {
@@ -120,6 +117,58 @@ export const COUNTRIES: Country[] = [
     litresPerUnit: 3.785,
     priceConfidence: 'Verified',
     priceNote: 'Petrol $5.58 per gallon and US dollars at the pump. Diesel in the notes was $6.90 per gallon; the car burns petrol.',
+  },
+  {
+    id: 'guinea',
+    order: 7,
+    name: 'Guinea',
+    short: 'GN',
+    currency: 'GNF',
+    perUsd: 8600,
+    fuelLocal: 12000,
+    fuelUnit: 'L',
+    litresPerUnit: 1,
+    priceConfidence: 'Design extrapolation',
+    priceNote: 'Drive-through leg across the Fouta Djallon highlands in Guinean francs.',
+  },
+  {
+    id: 'mali',
+    order: 8,
+    name: 'Mali',
+    short: 'ML',
+    currency: 'XOF',
+    perUsd: 600,
+    fuelLocal: 890,
+    fuelUnit: 'L',
+    litresPerUnit: 1,
+    priceConfidence: 'Design extrapolation',
+    priceNote: 'Sahel corridor pump price in CFA francs for the Bamako–Kayes stretch.',
+  },
+  {
+    id: 'gambia',
+    order: 9,
+    name: 'The Gambia',
+    short: 'GM',
+    currency: 'GMD',
+    perUsd: 68,
+    fuelLocal: 75,
+    fuelUnit: 'L',
+    litresPerUnit: 1,
+    priceConfidence: 'Design extrapolation',
+    priceNote: 'Dalasi pump price for the Banjul river-strip crossing.',
+  },
+  {
+    id: 'senegal',
+    order: 10,
+    name: 'Senegal',
+    short: 'SN',
+    currency: 'XOF',
+    perUsd: 600,
+    fuelLocal: 990,
+    fuelUnit: 'L',
+    litresPerUnit: 1,
+    priceConfidence: 'Design extrapolation',
+    priceNote: 'CFA pump price on the Thiès–Dakar highway.',
   },
 ];
 

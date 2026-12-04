@@ -1,7 +1,9 @@
+import type { DrivingProfile } from '../characters/types';
+
 export interface Body {
   x: number;
   z: number;
-  /** Radians, three.js Y rotation. 0 faces +Z. Positive turns toward +X. */
+  /** Radians, three.js Y rotation. 0 faces +Z. Positive turns left (+X); negative turns right (-X). */
   heading: number;
   /** Metres per second. Negative is reverse. */
   speed: number;
@@ -18,6 +20,15 @@ export interface DriveEnv {
   maxForward: number;
   offRoad: boolean;
   blocked: (x: number, z: number) => boolean;
+  profile?: DrivingProfile;
+  /** Active driver fatigue (100 fresh, 0 exhausted). */
+  fatigue?: number;
+  /** Elapsed time used for subtle fatigue drift when exhausted. */
+  clockSec?: number;
+  /** Trotro Driver road-assisted self-centering & max-crab clamp (true on highway). */
+  roadAlign?: boolean;
+  /** Trotro Driver clean firm stop when throttle is released with Auto-Drive OFF. */
+  releaseStop?: boolean;
 }
 
 export interface DriveStep {
@@ -25,36 +36,89 @@ export interface DriveStep {
   impact: boolean;
 }
 
-const ACCEL = 8.5;
-const BRAKE = 16;
-const REVERSE_ACCEL = 5;
+const ACCEL = 10.5;
+const BRAKE = 20;
+const REVERSE_ACCEL = 6;
 const DRAG = 0.42;
+const RELEASE_DECEL = 8.8;
 const REVERSE_MAX = 7;
 const RADIUS = 1.25;
 
+function wrapYaw(a: number): number {
+  let d = a % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d <= -Math.PI) d += Math.PI * 2;
+  return d;
+}
+
 export function stepDrive(body: Body, input: DriveInput, env: DriveEnv, dt: number): DriveStep {
+  const profile = env.profile;
+  const accelMul = profile?.acceleration ?? 1;
+  const speedMul = profile?.topSpeed ?? 1;
+  const brakeMul = profile?.brakeSmooth ?? 1;
+  const steerMul = profile?.steerResponse ?? 1;
+  const roughMul = profile?.roughControl ?? 1;
+  const fatigue = env.fatigue ?? 100;
+
   const throttle = clamp(input.throttle, -1, 1);
-  const steer = clamp(input.steer, -1, 1);
+  let steer = clamp(input.steer, -1, 1);
+
+  // Fatigue handling effects from driver-swap design (<40 mild drift & slower response; <15 micro-sleep wobble)
+  const fatigueResponse = fatigue < 15 ? 0.72 : fatigue < 40 ? 0.86 : 1;
+  if (Math.abs(body.speed) > 2 && fatigue < 40) {
+    const t = env.clockSec ?? 0;
+    const driftAmp = fatigue < 15 ? 0.14 : 0.05;
+    steer = clamp(steer + Math.sin(t * 2.3) * driftAmp, -1, 1);
+  }
+
   let speed = body.speed;
+  const maxRoad = env.maxForward * speedMul;
+  const offCap = 9.5 * roughMul;
+  const cap = env.offRoad ? Math.min(maxRoad, offCap) : maxRoad;
 
   if (throttle > 0) {
-    if (speed >= -0.4) speed += ACCEL * throttle * dt;
-    else speed += BRAKE * dt;
+    if (speed >= -0.4) {
+      const taper = 1 - 0.45 * Math.min(1, Math.max(0, speed) / Math.max(1, cap));
+      speed += ACCEL * accelMul * taper * throttle * dt;
+    } else {
+      speed += BRAKE * brakeMul * dt;
+    }
   } else if (throttle < 0) {
-    if (speed > 0.4) speed -= BRAKE * Math.abs(throttle) * dt;
+    if (speed > 0.35) speed -= BRAKE * brakeMul * Math.abs(throttle) * dt;
     else speed -= REVERSE_ACCEL * Math.abs(throttle) * dt;
+  } else if (env.releaseStop) {
+    // Trotro Driver lift-off power cut: clean, firm stop right to 0 km/h without endless coasting
+    if (Math.abs(speed) <= RELEASE_DECEL * dt) speed = 0;
+    else speed -= Math.sign(speed) * RELEASE_DECEL * dt;
   } else {
-    const drag = DRAG * (env.offRoad ? 2.4 : 1);
+    const offRoadDrag = env.offRoad ? 2.4 / roughMul : 1;
+    const drag = DRAG * offRoadDrag;
     speed -= Math.sign(speed) * Math.min(Math.abs(speed), drag * dt * (4 + Math.abs(speed)));
   }
 
-  const cap = env.offRoad ? Math.min(env.maxForward, 9) : env.maxForward;
   speed = clamp(speed, -REVERSE_MAX, cap);
 
+  // Trotro Driver (zq + Q3e) quadratic precision lane-steering + automatic road self-centering + max-crab clamp
   let heading = body.heading;
-  if (Math.abs(speed) > 0.35 && Math.abs(steer) > 0.01) {
-    const response = 1.2 / (1 + Math.abs(speed) * 0.055);
-    heading += steer * response * dt * Math.sign(speed);
+  const absR = Math.abs(steer);
+  if (Math.abs(speed) > 0.28 && absR > 0.005) {
+    const shaped = 0.35 * absR + 0.65 * absR * absR;
+    const turnR = Math.max(5.2 / (steerMul * fatigueResponse), (speed * speed) / 42);
+    const gate = Math.min(1, (Math.abs(speed) - 0.28) / 1.8);
+    const yawRate = Math.sign(steer) * shaped * (Math.max(3.2, Math.abs(speed)) / turnR) * gate;
+    heading -= yawRate * dt * Math.sign(speed);
+  }
+
+  if (env.roadAlign) {
+    const snapH = Math.cos(heading) >= 0 ? 0 : Math.PI;
+    if (Math.abs(speed) > 0.3) {
+      const alignGain = 4.6 * (1 - Math.min(1, absR / 0.32)) * Math.min(1, Math.abs(speed) / 7);
+      heading += wrapYaw(snapH - heading) * Math.min(1, alignGain * dt);
+    }
+    const crab = wrapYaw(heading - snapH);
+    if (Math.abs(crab) > 0.38) {
+      heading = wrapYaw(snapH + Math.sign(crab) * 0.38);
+    }
   }
 
   const dx = Math.sin(heading) * speed * dt;

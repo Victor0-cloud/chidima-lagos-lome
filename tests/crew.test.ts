@@ -9,9 +9,11 @@ import {
   forcedDriver,
   overnightRest,
   ROAD_SWAP_MINUTES,
+  stepCrewFatigue,
 } from '../src/characters/swap';
+import { stepDrive } from '../src/vehicle/physics';
 
-describe('crew swap scaffold', () => {
+describe('crew swap and driving profiles', () => {
   it('starts with Chidima driving and Uju beside him', () => {
     const crew = freshState().crew;
     expect(PROFILES.chidima.fullName).toBe('Chidima Anudu');
@@ -58,12 +60,32 @@ describe('crew swap scaffold', () => {
     expect(applyForcedSwap(forced!.crew, 'uju-night')).toBeNull();
   });
 
-  it('keeps the two driving styles apart until they are wired to the car', () => {
+  it('applies distinct handling & fatigue drain between Chidima and Uju', () => {
     expect(PROFILES.chidima.fuelBurn).toBeCloseTo(1.1, 5);
     expect(PROFILES.chidima.topSpeed).toBeGreaterThan(PROFILES.uju.topSpeed);
     expect(PROFILES.uju.fuelBurn).toBeLessThan(1);
     expect(PROFILES.uju.steerResponse).toBeGreaterThan(PROFILES.chidima.steerResponse);
     expect(PROFILES.uju.nightFatigue).toBeLessThan(PROFILES.chidima.nightFatigue);
     expect(PROFILES.uju.potholeDamage).toBeLessThan(PROFILES.chidima.potholeDamage);
+
+    const fastStep = stepDrive(
+      { x: 0, z: 0, heading: 0, speed: 25 },
+      { throttle: 1, steer: 0 },
+      { maxForward: 28, offRoad: false, blocked: () => false, profile: PROFILES.chidima },
+      1,
+    );
+    const cautiousStep = stepDrive(
+      { x: 0, z: 0, heading: 0, speed: 25 },
+      { throttle: 1, steer: 0 },
+      { maxForward: 28, offRoad: false, blocked: () => false, profile: PROFILES.uju },
+      1,
+    );
+    expect(fastStep.body.speed).toBeGreaterThan(cautiousStep.body.speed);
+
+    let crew = freshState().crew;
+    crew.uju.fatigue = 60;
+    crew = stepCrewFatigue(crew, 10, { speed: 20, night: 0.9, offRoad: false });
+    expect(crew.chidima.fatigue).toBeLessThan(100);
+    expect(crew.uju.fatigue).toBeGreaterThan(60);
   });
 });

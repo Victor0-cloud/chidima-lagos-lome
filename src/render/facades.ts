@@ -2,38 +2,118 @@ import * as THREE from 'three';
 
 const cache = new Map<string, THREE.CanvasTexture>();
 
-const WALLS = ['#f4a261', '#e07a4c', '#2a9d8f', '#f2cc8f', '#8fb8e8', '#f7f3ea', '#e9c46a', '#d4a373'];
+const WALLS = [
+  '#f4a261',
+  '#bae6fd',
+  '#fde68a',
+  '#bbf7d0',
+  '#e76f51',
+  '#2a9d8f',
+  '#f8fafc',
+  '#e9c46a',
+  '#fbcfe8',
+  '#93c5fd',
+];
 
 export function wallColor(i: number): string {
   return WALLS[Math.abs(i) % WALLS.length];
 }
 
-/** Shop front with a painted name. Cached so a street of stalls does not rebuild the same canvas. */
+/**
+ * Multi-storey West African building facade with floor bands, 3x3 reflective multi-pane windows,
+ * window sills, split AC units, and a ground-floor shopfront with yellow signboard, display windows,
+ * and wooden/glass entrance door. Cached per (wall, shop).
+ */
 export function facadeTexture(wall: string, shop: string): THREE.CanvasTexture {
-  const key = `${wall}|${shop}`;
+  const title = shop.toUpperCase();
+  const key = `${wall}|${title}`;
   const hit = cache.get(key);
   if (hit) return hit;
+
   const c = document.createElement('canvas');
   c.width = 256;
-  c.height = 256;
+  c.height = 512;
   const g = c.getContext('2d')!;
+
   g.fillStyle = wall;
-  g.fillRect(0, 0, 256, 256);
-  g.fillStyle = 'rgba(20,35,59,0.18)';
-  for (let y = 0; y < 256; y += 32) g.fillRect(0, y, 256, 2);
-  g.fillStyle = '#14233b';
-  g.fillRect(18, 150, 220, 78);
-  g.fillStyle = '#fff8ec';
-  g.font = 'bold 28px sans-serif';
-  g.textAlign = 'center';
-  g.fillText(shop, 128, 198);
-  g.fillStyle = '#9ad0f5';
-  for (let x = 28; x < 220; x += 48) {
-    g.fillStyle = (x / 48) % 2 === 0 ? '#d7ecff' : '#8fb6d6';
-    g.fillRect(x, 36, 36, 48);
-    g.fillStyle = '#fff4cc';
-    g.fillRect(x + 6, 48, 10, 16);
+  g.fillRect(0, 0, 256, 512);
+
+  // Corner pilasters & horizontal floor slab cornices
+  g.fillStyle = 'rgba(15, 23, 42, 0.14)';
+  g.fillRect(0, 0, 12, 512);
+  g.fillRect(244, 0, 12, 512);
+  for (let y = 0; y < 512; y += 110) {
+    g.fillStyle = 'rgba(255, 255, 255, 0.45)';
+    g.fillRect(0, y, 256, 8);
+    g.fillStyle = 'rgba(15, 23, 42, 0.22)';
+    g.fillRect(0, y + 8, 256, 5);
   }
+
+  // Upper-floor multi-pane glass windows with white frames, mullions & AC units
+  for (let row = 0; row < 3; row++) {
+    const wy = 32 + row * 110;
+    for (let col = 0; col < 3; col++) {
+      const wx = 24 + col * 74;
+      g.fillStyle = '#f1f5f9';
+      g.fillRect(wx - 4, wy - 4, 58, 66);
+
+      const wGrad = g.createLinearGradient(wx, wy, wx + 50, wy + 58);
+      wGrad.addColorStop(0, '#0f172a');
+      wGrad.addColorStop(0.5, '#1e3a8a');
+      wGrad.addColorStop(1, '#0f172a');
+      g.fillStyle = wGrad;
+      g.fillRect(wx, wy, 50, 58);
+
+      g.fillStyle = '#e2e8f0';
+      g.fillRect(wx + 24, wy, 2, 58);
+      g.fillRect(wx, wy + 28, 50, 2);
+
+      if ((row + col) % 2 === 0) {
+        g.fillStyle = '#cbd5e1';
+        g.fillRect(wx + 8, wy + 64, 32, 16);
+        g.fillStyle = '#334155';
+        g.beginPath();
+        g.arc(wx + 19, wy + 72, 6, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+  }
+
+  // Ground-floor storefront frame + bright yellow shop signboard
+  g.fillStyle = '#0f172a';
+  g.fillRect(14, 368, 228, 144);
+  g.fillStyle = '#facc15';
+  g.fillRect(18, 372, 220, 32);
+  g.fillStyle = '#111827';
+  g.font = '900 13px system-ui, sans-serif';
+  g.textAlign = 'center';
+  g.fillText(title.slice(0, 24), 128, 393);
+
+  // Left & Right blue glass shop display windows
+  const sGrad = g.createLinearGradient(0, 408, 0, 510);
+  sGrad.addColorStop(0, '#38bdf8');
+  sGrad.addColorStop(1, '#0284c7');
+  g.fillStyle = sGrad;
+  g.fillRect(22, 414, 68, 78);
+  g.fillRect(166, 414, 68, 78);
+  g.strokeStyle = '#e2e8f0';
+  g.lineWidth = 2;
+  g.strokeRect(22, 414, 68, 78);
+  g.strokeRect(166, 414, 68, 78);
+
+  // Center wooden/glass entrance door with brass handle
+  g.fillStyle = '#f8fafc';
+  g.fillRect(100, 410, 56, 102);
+  g.fillStyle = '#7c2d12';
+  g.fillRect(104, 414, 48, 96);
+  g.fillStyle = '#38bdf8';
+  g.fillRect(110, 420, 16, 38);
+  g.fillRect(130, 420, 16, 38);
+  g.fillStyle = '#fbbf24';
+  g.beginPath();
+  g.arc(144, 466, 3.5, 0, Math.PI * 2);
+  g.fill();
+
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
@@ -46,18 +126,18 @@ export function roadTexture(): THREE.CanvasTexture {
   c.width = 256;
   c.height = 512;
   const g = c.getContext('2d')!;
-  g.fillStyle = '#3c4148';
+  g.fillStyle = '#2d3748';
   g.fillRect(0, 0, 256, 512);
-  g.fillStyle = '#5c636c';
-  for (let i = 0; i < 80; i++) {
-    g.fillRect(Math.random() * 256, Math.random() * 512, 2, 2);
+  g.fillStyle = '#3b4659';
+  for (let i = 0; i < 90; i++) {
+    g.fillRect((i * 71) % 256, (i * 131) % 512, 2, 2);
   }
   g.fillStyle = '#f8fafc';
   g.fillRect(6, 0, 6, 512);
   g.fillRect(244, 0, 6, 512);
-  g.fillStyle = '#f5d90a';
-  g.fillRect(124, 0, 4, 512);
-  g.fillRect(132, 0, 4, 512);
+  g.fillStyle = '#facc15';
+  g.fillRect(123, 0, 4, 512);
+  g.fillRect(131, 0, 4, 512);
   g.fillStyle = '#f8fafc';
   for (let y = 20; y < 512; y += 64) {
     g.fillRect(62, y, 5, 34);
@@ -77,7 +157,7 @@ export function nightRoadTexture(): THREE.CanvasTexture {
   c.width = 256;
   c.height = 512;
   const g = c.getContext('2d')!;
-  g.fillStyle = '#2c3036';
+  g.fillStyle = '#252c38';
   g.fillRect(0, 0, 256, 512);
   g.fillStyle = '#f8fafc';
   g.fillRect(8, 0, 5, 512);
@@ -100,10 +180,10 @@ export function earthTexture(green: boolean): THREE.CanvasTexture {
   c.width = 256;
   c.height = 256;
   const g = c.getContext('2d')!;
-  g.fillStyle = green ? '#3f6b3a' : '#a56b3c';
+  g.fillStyle = green ? '#4b7a42' : '#b27844';
   g.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 140; i++) {
-    g.fillStyle = green ? (i % 2 ? '#4e8046' : '#2f522c') : i % 2 ? '#c48a52' : '#8a542c';
+    g.fillStyle = green ? (i % 2 ? '#5c8d52' : '#3a6234') : i % 2 ? '#c9915a' : '#966134';
     g.fillRect((i * 47) % 256, (i * 91) % 256, 6 + (i % 5), 4);
   }
   const tex = new THREE.CanvasTexture(c);

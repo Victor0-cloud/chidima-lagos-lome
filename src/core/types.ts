@@ -7,11 +7,25 @@ export type CountryId =
   | 'burkina'
   | 'ghana'
   | 'cote'
-  | 'liberia';
+  | 'liberia'
+  | 'guinea'
+  | 'mali'
+  | 'gambia'
+  | 'senegal';
 
 export type Confidence = 'Verified' | 'Partly verified' | 'Design extrapolation';
 
-export type SteerMode = 'pedals' | 'wheel' | 'slide';
+export type SteerMode = 'pedals' | 'wheel' | 'slide' | 'circle' | 'arrows' | 'joystick';
+
+export type DriveMode = 'auto' | 'hold' | 'release-stop' | 'cruise';
+
+export interface InventoryState {
+  freeGifts: number;
+  foodVouchers: number;
+  vehicleSupplies: number;
+  mysteryRewards: number;
+  sunsetCollectible: boolean;
+}
 
 export interface GameState {
   day: number;
@@ -30,6 +44,8 @@ export interface GameState {
   contacts: number;
   skills: string[];
   flags: Record<string, boolean>;
-  /** Who is in the seat. Handling does not read this yet. */
+  /** Active driver and per-driver fatigue/morale state. */
   crew: CrewState;
+  /** Collectibles, vouchers, gifts, and expedition supplies earned at stops. */
+  inventory?: InventoryState;
 }

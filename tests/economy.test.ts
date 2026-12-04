@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { freshState, quoteFuel, quoteFuelInCountry, applyFuel, campaignLabel, CAMPAIGN_GOAL, START_CASH, fuelBurn } from '../src/core/economy';
+import { freshState, quoteFuel, quoteFuelInCountry, applyFuel, campaignLabel, CAMPAIGN_GOAL, START_CASH, TANK_LITRES, fuelBurn } from '../src/core/economy';
 import { usdPerLitre, COUNTRY_ORDER, nextCountry } from '../src/world/countries';
 import { decodeSave, encodeSave, emptySave } from '../src/core/save';
 import { formatClock } from '../src/core/clock';
+import { PROFILES } from '../src/characters/profiles';
 
 describe('economy', () => {
   it('starts the purse, tank and campaign where Day 1 needs them', () => {
@@ -14,15 +15,17 @@ describe('economy', () => {
     expect(campaignLabel(state.campaign)).toBe(`$43 / $${CAMPAIGN_GOAL.toLocaleString('en-US')}`);
   });
 
-  it('sells only what the tank and the purse can take', () => {
+  it('sells only what the 200L SUV tank and the purse can take', () => {
+    expect(TANK_LITRES).toBe(200);
     const price = usdPerLitre('nigeria');
     const full = quoteFuel(26, 1200, 999, price);
-    expect(full.litres).toBeLessThanOrEqual(54);
+    expect(full.litres).toBeCloseTo(174, 0);
+    expect(full.litres).toBeLessThanOrEqual(174);
     expect(full.cost).toBeCloseTo(full.litres * price, 1);
     const broke = quoteFuel(10, 0, 20, price);
     expect(broke.litres).toBe(0);
     expect(broke.unaffordable).toBe(true);
-    const topped = quoteFuel(80, 500, 10, price);
+    const topped = quoteFuel(200, 500, 10, price);
     expect(topped.tankFull).toBe(true);
     expect(topped.litres).toBe(0);
   });
@@ -36,15 +39,32 @@ describe('economy', () => {
     expect(state.cash).toBe(START_CASH);
   });
 
-  it('burns fuel only while the car is moving', () => {
+  it('burns fuel only while moving, higher for Chidima than Uju', () => {
     expect(fuelBurn(0, 1, 1)).toBe(0);
     expect(fuelBurn(10, 1, 1)).toBeGreaterThan(fuelBurn(10, 0, 1));
+    expect(fuelBurn(20, 1, 1, PROFILES.chidima.fuelBurn)).toBeGreaterThan(
+      fuelBurn(20, 1, 1, PROFILES.uju.fuelBurn),
+    );
   });
 
-  it('orders the journey and the pump prices', () => {
-    expect(COUNTRY_ORDER).toEqual(['nigeria', 'benin', 'togo', 'burkina', 'ghana', 'cote', 'liberia']);
+  it('orders the West Africa journey from Nigeria to Senegal and preserves pump rules', () => {
+    expect(COUNTRY_ORDER).toEqual([
+      'nigeria',
+      'benin',
+      'togo',
+      'burkina',
+      'ghana',
+      'cote',
+      'liberia',
+      'guinea',
+      'mali',
+      'gambia',
+      'senegal',
+    ]);
     expect(nextCountry('nigeria')).toBe('benin');
-    expect(nextCountry('liberia')).toBeNull();
+    expect(nextCountry('liberia')).toBe('guinea');
+    expect(nextCountry('gambia')).toBe('senegal');
+    expect(nextCountry('senegal')).toBeNull();
     expect(usdPerLitre('benin')).toBeLessThan(usdPerLitre('burkina'));
     expect(usdPerLitre('cote')).toBeCloseTo(905 / 600, 5);
     expect(usdPerLitre('liberia')).toBeCloseTo(5.58 / 3.785, 5);

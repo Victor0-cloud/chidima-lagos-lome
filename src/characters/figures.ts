@@ -1,146 +1,211 @@
 import * as THREE from 'three';
 
-const SKIN = 0x8d5a3c;
-const SKIN_UJU = 0xa56b45;
+const SKIN_CHIDIMA = 0x9b6240;
+const SKIN_UJU = 0x8d5738;
 
+/**
+ * Stylized seated cabin rigs for Chidima (girl) and Uju (boy) matching the supplied reference portraits:
+ * - Chidima: rainbow locs, purple bow, purple yellow-heart headphones, orange hoodie w/ purple collar, purple eyes.
+ * - Uju: rainbow braids w/ gold cuffs, freckles, purple eyes, neck headphones, orange hoodie under purple vest.
+ */
 export function makeChidima(): THREE.Group {
   const g = new THREE.Group();
   g.name = 'chidima-anudu';
-  const skin = new THREE.MeshStandardMaterial({ color: SKIN, roughness: 0.62 });
-  const khaki = new THREE.MeshStandardMaterial({ color: 0xc6a36a, roughness: 0.7 });
-  const tee = new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.6 });
-  const capMat = new THREE.MeshStandardMaterial({ color: 0x3d6b3a, roughness: 0.55 });
-  const gold = new THREE.MeshStandardMaterial({ color: 0xd4a017, metalness: 0.6, roughness: 0.35 });
-  const beard = new THREE.MeshStandardMaterial({ color: 0x3a2418, roughness: 0.8 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.4 });
+  const skin = new THREE.MeshStandardMaterial({ color: SKIN_CHIDIMA, roughness: 0.5 });
+  const orangeHoodie = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.68 });
+  const purple = new THREE.MeshStandardMaterial({ color: 0x7e22ce, roughness: 0.6 });
+  const yellow = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.42 });
 
-  body(g, khaki, skin);
-  addBox(g, 0.16, 0.06, 0.04, tee, 0, 0.48, 0.08);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 14), skin);
-  head.scale.set(0.92, 1.05, 0.96);
-  head.position.set(0, 0.66, 0.02);
+  seatedTorso(g, orangeHoodie, skin, false);
+
+  // Purple pocket cuff + yellow chest star
+  const cuff = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 0.04), purple);
+  cuff.position.set(0, 0.27, 0.115);
+  const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.032, 0), yellow);
+  star.scale.set(1, 1, 0.35);
+  star.position.set(0.035, 0.39, 0.118);
+  g.add(cuff, star);
+
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.05, 0.08, 12), skin);
+  neck.position.set(0, 0.53, 0.015);
+  g.add(neck);
+
+  // Stylized head + rosy cheeks + purple eyes + warm grin
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.135, 22, 18), skin);
+  head.scale.set(0.98, 1.0, 0.96);
+  head.position.set(0, 0.665, 0.02);
   g.add(head);
-  const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 10), beard);
-  jaw.scale.set(1, 0.7, 0.8);
-  jaw.position.set(0, 0.56, 0.06);
-  g.add(jaw);
-  eyes(g, 0.66);
-  const crown = new THREE.Mesh(new THREE.SphereGeometry(0.135, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), capMat);
-  crown.position.set(0, 0.7, 0);
-  g.add(crown);
-  const brim = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.015, 0.1), capMat);
-  brim.position.set(0, 0.7, 0.12);
-  g.add(brim);
-  const shades = new THREE.Group();
-  shades.position.set(0, 0.74, 0.1);
-  for (const x of [-0.045, 0.045]) {
-    const lens = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), dark);
-    lens.scale.set(1.3, 0.7, 0.3);
-    lens.position.set(x, 0, 0);
-    shades.add(lens);
+
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.019, 12, 10), skin);
+  nose.position.set(0, 0.65, 0.148);
+  g.add(nose);
+
+  const smile = new THREE.Mesh(
+    new THREE.TorusGeometry(0.028, 0.007, 8, 14, Math.PI),
+    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 }),
+  );
+  smile.rotation.x = Math.PI;
+  smile.position.set(0, 0.614, 0.138);
+  g.add(smile);
+
+  purpleEyes(g, 0.674);
+
+  // Colorful rainbow locs + purple top bow
+  const rainbow = [0xec4899, 0xfacc15, 0xf97316, 0x06b6d4, 0x7c3aed].map(
+    (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.62 }),
+  );
+  for (let i = 0; i < 20; i++) {
+    const a = (i / 20) * Math.PI * 2;
+    if (Math.sin(a) > 0.5 && Math.abs(Math.cos(a)) < 0.45) continue;
+    const loc = new THREE.Mesh(new THREE.CapsuleGeometry(0.025, 0.18, 5, 8), rainbow[i % rainbow.length]);
+    loc.position.set(Math.cos(a) * 0.145, 0.68 + (i % 3) * 0.03, Math.sin(a) * 0.1 - 0.02);
+    loc.rotation.z = -Math.cos(a) * 0.48;
+    g.add(loc);
   }
-  const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.012, 0.012), gold);
-  shades.add(bridge);
-  g.add(shades);
-  const watch = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.02, 8), new THREE.MeshStandardMaterial({ color: 0xcfd4da, metalness: 0.7, roughness: 0.3 }));
-  watch.rotation.z = Math.PI / 2;
-  watch.position.set(-0.2, 0.28, 0.12);
-  const beads = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.008, 6, 10), dark);
-  beads.rotation.y = Math.PI / 2;
-  beads.position.set(0.2, 0.28, 0.12);
-  g.add(watch, beads);
+  for (const s of [-1, 1]) {
+    const wing = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.095, 8), purple);
+    wing.rotation.z = s * (Math.PI / 2 - 0.25);
+    wing.position.set(s * 0.048, 0.835, 0.04);
+    g.add(wing);
+  }
+
+  // Over-ear purple headphones + yellow heart badge
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.148, 0.016, 8, 18, Math.PI), purple);
+  band.position.set(0, 0.68, 0.02);
+  g.add(band);
+  for (const s of [-1, 1]) {
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.032, 14), purple);
+    cup.rotation.z = Math.PI / 2;
+    cup.position.set(s * 0.148, 0.655, 0.02);
+    const heart = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 8), yellow);
+    heart.scale.set(0.4, 1, 1);
+    heart.position.set(s * 0.165, 0.655, 0.02);
+    g.add(cup, heart);
+  }
+
   return g;
 }
 
 export function makeUju(): THREE.Group {
   const g = new THREE.Group();
   g.name = 'uju';
-  const skin = new THREE.MeshStandardMaterial({ color: SKIN_UJU, roughness: 0.6 });
-  const cream = new THREE.MeshStandardMaterial({ color: 0xf3e6d0, roughness: 0.65 });
-  const rust = new THREE.MeshStandardMaterial({ color: 0xc4623a, roughness: 0.7 });
-  const hairMat = new THREE.MeshStandardMaterial({ color: 0x2a160f, roughness: 0.75 });
-  const gold = new THREE.MeshStandardMaterial({ color: 0xe0b040, metalness: 0.65, roughness: 0.3 });
-  const shell = new THREE.MeshStandardMaterial({ color: 0x8a5a32, roughness: 0.4 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x1a120c, roughness: 0.25 });
+  const skin = new THREE.MeshStandardMaterial({ color: SKIN_UJU, roughness: 0.5 });
+  const orangeHoodie = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.68 });
+  const purpleVest = new THREE.MeshStandardMaterial({ color: 0x6d28d9, roughness: 0.6 });
+  const yellow = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.42 });
+  const darkHp = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35 });
 
-  body(g, cream, skin);
-  const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.03, 6, 12), rust);
-  scarf.rotation.x = Math.PI / 2.4;
-  scarf.position.set(0, 0.5, 0.04);
-  g.add(scarf);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.125, 16, 14), skin);
-  head.scale.set(0.9, 1.05, 0.95);
-  head.position.set(0, 0.66, 0.02);
+  seatedTorso(g, orangeHoodie, skin, false);
+
+  // Purple sleeveless vest over orange hoodie
+  for (const s of [-1, 1]) {
+    const vestPanel = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.25, 0.22), purpleVest);
+    vestPanel.position.set(s * 0.075, 0.34, 0.005);
+    const bolt = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.055, 0.02), yellow);
+    bolt.position.set(s * 0.078, 0.4, 0.115);
+    g.add(vestPanel, bolt);
+  }
+
+  // Neck headphones
+  const hpRing = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.018, 8, 18), darkHp);
+  hpRing.rotation.x = Math.PI / 2 + 0.25;
+  hpRing.position.set(0, 0.5, 0.04);
+  g.add(hpRing);
+  for (const s of [-1, 1]) {
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.03, 12), darkHp);
+    cup.rotation.z = Math.PI / 2 - s * 0.3;
+    cup.position.set(s * 0.09, 0.47, 0.1);
+    const spark = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 8), yellow);
+    spark.position.set(s * 0.105, 0.47, 0.1);
+    g.add(cup, spark);
+  }
+
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.05, 0.08, 12), skin);
+  neck.position.set(0, 0.54, 0.015);
+  g.add(neck);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.132, 22, 18), skin);
+  head.scale.set(0.96, 1.0, 0.96);
+  head.position.set(0, 0.675, 0.02);
   g.add(head);
-  eyes(g, 0.66);
-  for (let i = 0; i < 14; i++) {
-    const curl = new THREE.Mesh(new THREE.SphereGeometry(0.045 + (i % 3) * 0.01, 8, 6), hairMat);
-    const a = (i / 14) * Math.PI * 2;
-    const lift = i % 2 ? 0.08 : 0.02;
-    curl.position.set(Math.cos(a) * 0.12, 0.7 + lift, Math.sin(a) * 0.1);
-    g.add(curl);
+
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.018, 12, 10), skin);
+  nose.position.set(0, 0.66, 0.144);
+  g.add(nose);
+
+  const smile = new THREE.Mesh(
+    new THREE.TorusGeometry(0.028, 0.007, 8, 14, Math.PI),
+    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 }),
+  );
+  smile.rotation.x = Math.PI;
+  smile.position.set(0, 0.624, 0.134);
+  g.add(smile);
+
+  purpleEyes(g, 0.684);
+
+  // Rainbow braided locs crown + gold cuffs
+  const rainbow = [0xf97316, 0x06b6d4, 0x22c55e, 0x7c3aed, 0xfacc15].map(
+    (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.62 }),
+  );
+  for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * Math.PI * 2;
+    const braid = new THREE.Mesh(new THREE.CapsuleGeometry(0.023, 0.11, 5, 8), rainbow[i % rainbow.length]);
+    braid.position.set(Math.cos(a) * 0.11, 0.785 + (i % 2) * 0.02, Math.sin(a) * 0.095);
+    braid.rotation.z = -Math.cos(a) * 0.6;
+    braid.rotation.x = Math.sin(a) * 0.4;
+    g.add(braid);
   }
-  const glasses = new THREE.Group();
-  glasses.position.set(0, 0.66, 0.1);
-  for (const x of [-0.05, 0.05]) {
-    const frame = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.008, 6, 10), shell);
-    frame.position.set(x, 0, 0);
-    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.032, 10), dark);
-    lens.position.set(x, 0, 0.01);
-    glasses.add(frame, lens);
-  }
-  g.add(glasses);
-  for (const x of [-0.13, 0.13]) {
-    const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.006, 6, 12), gold);
-    hoop.position.set(x, 0.58, 0.04);
-    g.add(hoop);
-  }
-  const bangle = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.007, 6, 12), gold);
-  bangle.rotation.y = Math.PI / 2;
-  bangle.position.set(0.22, 0.22, 0.1);
-  g.add(bangle);
+
   return g;
 }
 
-function body(g: THREE.Group, shirt: THREE.Material, skin: THREE.Material): void {
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.22, 4, 8), shirt);
-  torso.position.set(0, 0.32, 0);
-  g.add(torso);
-  for (const x of [-0.16, 0.16]) {
-    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.04, 0.18, 3, 6), shirt);
-    arm.position.set(x, 0.3, 0.04);
-    arm.rotation.z = x > 0 ? -0.4 : 0.4;
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), skin);
-    hand.position.set(x * 1.35, 0.16, 0.1);
-    g.add(arm, hand);
+function seatedTorso(g: THREE.Group, shirt: THREE.Material, skin: THREE.Material, broad: boolean): void {
+  const shoulderW = broad ? 1.1 : 1.0;
+  const chest = new THREE.Mesh(new THREE.CapsuleGeometry(0.125, 0.22, 8, 14), shirt);
+  chest.scale.set(shoulderW, 1, 0.84);
+  chest.position.set(0, 0.33, 0);
+  g.add(chest);
+
+  const shoulders = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.2, 8, 12), shirt);
+  shoulders.rotation.z = Math.PI / 2;
+  shoulders.position.set(0, 0.44, 0.005);
+  g.add(shoulders);
+
+  for (const side of [-1, 1]) {
+    const sx = side * 0.15;
+    const upperArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.038, 0.14, 6, 10), shirt);
+    upperArm.position.set(sx, 0.34, 0.045);
+    upperArm.rotation.z = side * -0.18;
+    upperArm.rotation.x = -0.45;
+    const foreArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.034, 0.13, 6, 10), skin);
+    foreArm.position.set(sx * 1.04, 0.235, 0.135);
+    foreArm.rotation.x = -1.05;
+    foreArm.rotation.z = side * 0.16;
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 8), skin);
+    hand.position.set(sx * 0.98, 0.205, 0.205);
+    g.add(upperArm, foreArm, hand);
   }
 }
 
-function eyes(g: THREE.Group, y: number): void {
-  const white = new THREE.MeshStandardMaterial({ color: 0xf8fafc });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x1a120c });
-  for (const x of [-0.045, 0.045]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), white);
-    eye.position.set(x, y, 0.11);
-    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.009, 6, 6), dark);
-    pupil.position.set(x, y, 0.124);
-    g.add(eye, pupil);
+function purpleEyes(g: THREE.Group, y: number): void {
+  const white = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 });
+  const violet = new THREE.MeshStandardMaterial({ color: 0x7c3aed, roughness: 0.15 });
+  const pupilMat = new THREE.MeshStandardMaterial({ color: 0x1e073b, roughness: 0.1 });
+  const browMat = new THREE.MeshStandardMaterial({ color: 0x1e130c, roughness: 0.65 });
+  for (const side of [-1, 1]) {
+    const x = side * 0.048;
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.025, 12, 10), white);
+    eye.scale.set(1.0, 1.08, 0.65);
+    eye.position.set(x, y, 0.122);
+    const iris = new THREE.Mesh(new THREE.SphereGeometry(0.017, 10, 10), violet);
+    iris.position.set(x, y, 0.132);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.009, 8, 8), pupilMat);
+    pupil.position.set(x, y, 0.143);
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.008, 0.01), browMat);
+    brow.position.set(x, y + 0.034, 0.126);
+    brow.rotation.z = side * -0.1;
+    g.add(eye, iris, pupil, brow);
   }
-}
-
-function addBox(
-  parent: THREE.Object3D,
-  w: number,
-  h: number,
-  d: number,
-  material: THREE.Material,
-  x: number,
-  y: number,
-  z: number,
-): void {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
-  mesh.position.set(x, y, z);
-  parent.add(mesh);
 }
 
 export function renderPortraits(renderer: THREE.WebGLRenderer): { chidima: string; uju: string } {
@@ -153,15 +218,16 @@ export function renderPortraits(renderer: THREE.WebGLRenderer): { chidima: strin
 function shoot(renderer: THREE.WebGLRenderer, figure: THREE.Group): string {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xf6efe2);
-  scene.add(new THREE.HemisphereLight(0xfff1d8, 0x8a5a32, 0.7));
-  const sun = new THREE.DirectionalLight(0xffe0b0, 1.4);
-  sun.position.set(2, 3, 2);
+  scene.add(new THREE.HemisphereLight(0xfff1d8, 0x8a5a32, 0.95));
+  const sun = new THREE.DirectionalLight(0xffe4b8, 1.45);
+  sun.position.set(2, 3, 2.4);
   scene.add(sun);
   figure.position.set(0, -0.35, 0);
+  figure.rotation.y = -0.14;
   scene.add(figure);
   const camera = new THREE.PerspectiveCamera(28, 1, 0.05, 10);
-  camera.position.set(0.05, 0.42, 1.15);
-  camera.lookAt(0, 0.32, 0);
+  camera.position.set(0.04, 0.36, 1.12);
+  camera.lookAt(0, 0.31, 0.02);
   const rt = new THREE.WebGLRenderTarget(256, 256);
   const prev = renderer.getRenderTarget();
   renderer.setRenderTarget(rt);

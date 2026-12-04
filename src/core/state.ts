@@ -11,4 +11,5 @@ export function replaceState(target: GameState, next: GameState): void {
   target.donorNames = [...next.donorNames];
   target.skills = [...next.skills];
   target.flags = { ...next.flags };
+  if (next.inventory) target.inventory = { ...next.inventory };
 }

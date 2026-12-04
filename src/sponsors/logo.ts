@@ -25,46 +25,31 @@ export function logoCanvas(name: string, tier: SponsorTier = 'individual'): HTML
   const g = canvas.getContext('2d')!;
   const h = hash(name);
   g.clearRect(0, 0, 512, 256);
-  g.fillStyle = `hsl(${h % 360} 58% 40%)`;
-  const shape = h % 3;
-  if (shape === 0) {
-    g.beginPath();
-    g.ellipse(256, 128, 230, 110, 0, 0, Math.PI * 2);
-    g.fill();
-  } else if (shape === 1) {
-    roundRect(g, 24, 36, 464, 184, 28);
-    g.fill();
-  } else {
-    g.beginPath();
-    g.moveTo(256, 16);
-    g.lineTo(488, 64);
-    g.lineTo(456, 232);
-    g.lineTo(56, 232);
-    g.lineTo(24, 64);
-    g.closePath();
-    g.fill();
-  }
+  g.fillStyle = `hsl(${h % 360} 58% 36%)`;
+  roundRect(g, 24, 36, 464, 184, 28);
+  g.fill();
+  g.strokeStyle = '#fff8ec';
+  g.lineWidth = 6;
+  g.stroke();
+
   g.fillStyle = '#fff8ec';
-  g.font = 'bold 54px sans-serif';
+  g.font = 'bold 48px sans-serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   const lines = wrapMark(name);
-  lines.forEach((line, i) => g.fillText(line, 256, 118 + (i - (lines.length - 1) / 2) * 52));
-  drawRibbon(g, 78, 48);
-  drawInfinity(g, 420, 56);
-  if (tier === 'corporate') {
-    g.font = 'bold 26px sans-serif';
-    g.fillText('SAMPLE', 256, 228);
-  }
+  lines.forEach((line, i) => g.fillText(line, 256, 112 + (i - (lines.length - 1) / 2) * 48));
+  drawRibbon(g, 74, 52);
+  drawInfinity(g, 424, 58);
+  g.font = 'bold 24px sans-serif';
+  g.fillStyle = '#fde68a';
+  g.fillText(tier === 'corporate' ? 'SAMPLE SPONSOR' : 'SAMPLE', 256, 198);
   return canvas;
 }
 
+/** Fictional SAMPLE-only preview supporters (no real-world brand names). */
 export const PREVIEW_SPONSORS: { name: string; tier: SponsorTier }[] = [
   { name: 'Ada Okafor', tier: 'individual' },
   { name: 'Kofi M.', tier: 'individual' },
-  { name: 'IBM', tier: 'corporate' },
-  { name: 'Disney World', tier: 'corporate' },
-  { name: 'Jurassic Park', tier: 'corporate' },
 ];
 
 function wrapMark(name: string): string[] {

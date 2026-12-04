@@ -1,4 +1,5 @@
-import type { GameState, SteerMode } from './types';
+import type { DriveMode, GameState, SteerMode } from './types';
+import type { FestivalProgress } from '../festival/monrovia-festival';
 
 export const SAVE_KEY = 'chidima-save-v1';
 
@@ -13,6 +14,11 @@ export type Phase = 'title' | 'drive' | 'border' | 'ended';
 export interface SaveData {
   v: 1;
   steer: SteerMode;
+  driveMode?: DriveMode;
+  /** Persistent Travel Memory Album, achievements, awareness leaderboard & road tokens across restarts. */
+  festival?: FestivalProgress;
+  /** Persistent SAMPLE scoreboard counters alongside festival memories. */
+  raised?: { cancer: number; autism: number };
   snapshot: null | {
     state: GameState;
     pose: Pose;
@@ -27,8 +33,11 @@ export interface SaveData {
   };
 }
 
+const VALID_STEER: SteerMode[] = ['pedals', 'wheel', 'slide', 'circle', 'arrows', 'joystick'];
+const VALID_DRIVE: DriveMode[] = ['auto', 'hold', 'release-stop', 'cruise'];
+
 export function emptySave(): SaveData {
-  return { v: 1, steer: 'pedals', snapshot: null };
+  return { v: 1, steer: 'pedals', driveMode: 'hold', snapshot: null };
 }
 
 export function encodeSave(data: SaveData): string {
@@ -40,8 +49,11 @@ export function decodeSave(raw: string | null): SaveData {
   try {
     const parsed = JSON.parse(raw) as SaveData;
     if (!parsed || parsed.v !== 1) return emptySave();
-    if (parsed.steer !== 'pedals' && parsed.steer !== 'wheel' && parsed.steer !== 'slide') {
+    if (!VALID_STEER.includes(parsed.steer)) {
       parsed.steer = 'pedals';
+    }
+    if (parsed.driveMode && !VALID_DRIVE.includes(parsed.driveMode)) {
+      parsed.driveMode = 'hold';
     }
     return parsed;
   } catch {
@@ -54,7 +66,30 @@ export function loadSave(): SaveData {
   return decodeSave(localStorage.getItem(SAVE_KEY));
 }
 
-export function writeSave(data: SaveData): void {
-  if (typeof localStorage === 'undefined') return;
-  localStorage.setItem(SAVE_KEY, encodeSave(data));
+export function writeSave(data: SaveData): boolean {
+  if (typeof localStorage === 'undefined') return false;
+  try {
+    localStorage.setItem(SAVE_KEY, encodeSave(data));
+    return true;
+  } catch {
+    // Graceful QuotaExceeded protection: strip photos from oldest album entries if storage is tight
+    if (data.festival?.memories?.length) {
+      const trimmed: SaveData = {
+        ...data,
+        festival: {
+          ...data.festival,
+          memories: data.festival.memories.map((m, idx) =>
+            idx < 14 ? m : { ...m, photoDataUrl: undefined },
+          ),
+        },
+      };
+      try {
+        localStorage.setItem(SAVE_KEY, encodeSave(trimmed));
+        return true;
+      } catch {
+        return false;
+      }
+    }
+    return false;
+  }
 }

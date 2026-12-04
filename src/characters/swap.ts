@@ -1,4 +1,4 @@
-import { driverOf, passengerOf } from './profiles';
+import { driverOf, passengerOf, profileOf } from './profiles';
 import type { CharacterId, CrewState, SwapBlock, SwapPlace } from './types';
 
 export const ROAD_SWAP_MINUTES = 6;
@@ -17,7 +17,7 @@ export interface SwapDecision {
   line: string;
 }
 
-/** Scenario ids that will force a seat later. Not fired by the Lagos level. */
+/** Scenario hooks that place a specific driver at the wheel. */
 export const FORCED_SWAPS: { id: string; driver: CharacterId; note: string }[] = [
   {
     id: 'uju-night',
@@ -67,7 +67,7 @@ export interface SwapResult {
   line: string;
 }
 
-/** Updates seats and the clock cost. Does not play a cutscene or touch the physics. */
+/** Updates seats, fatigue recovery, and clock cost. */
 export function applySwap(crew: CrewState, place: SwapPlace): SwapResult {
   if (place === 'overnight') {
     return {
@@ -108,6 +108,35 @@ export function overnightRest(crew: CrewState): CrewState {
   };
 }
 
+/** Drains fatigue on the active driver while moving and slowly recovers the resting passenger. */
+export function stepCrewFatigue(
+  crew: CrewState,
+  dt: number,
+  opts: { speed: number; night: number; offRoad: boolean },
+): CrewState {
+  const moving = Math.abs(opts.speed) > 0.8;
+  const activeId = crew.driverId;
+  const restId: CharacterId = activeId === 'chidima' ? 'uju' : 'chidima';
+  const prof = profileOf(activeId);
+
+  const nightFactor = opts.night > 0.5 ? prof.nightFatigue * 1.25 : 1;
+  const surfaceFactor = opts.offRoad ? 1.35 : 1;
+  const drain = moving ? 0.34 * nightFactor * surfaceFactor * dt : 0;
+  const recover = (moving ? 0.22 : 0.4) * dt;
+
+  return {
+    driverId: crew.driverId,
+    chidima: {
+      ...crew.chidima,
+      fatigue: clamp(crew.chidima.fatigue + (activeId === 'chidima' ? -drain : recover)),
+    },
+    uju: {
+      ...crew.uju,
+      fatigue: clamp(crew.uju.fatigue + (activeId === 'uju' ? -drain : recover)),
+    },
+  };
+}
+
 function swapSeats(crew: CrewState): CrewState {
   const nextId: CharacterId = crew.driverId === 'chidima' ? 'uju' : 'chidima';
   return {
@@ -119,9 +148,9 @@ function swapSeats(crew: CrewState): CrewState {
 
 function swapLine(outgoing: CharacterId, incoming: CharacterId, place: SwapPlace): string {
   if (incoming === 'uju' && place === 'road') return 'I have it. Pull the seat forward. Chidima the car can wait five seconds.';
-  if (incoming === 'chidima' && place === 'road') return 'My turn. You rest. I will not tiptoe the Badagry road.';
-  if (incoming === 'uju') return 'I will take this stretch. You eat, or you just sit. The pump is not moving.';
-  if (outgoing === 'uju') return 'Back in the seat. Thank you for the quiet miles.';
+  if (incoming === 'chidima' && place === 'road') return 'My turn. You rest. I will take the fast line.';
+  if (incoming === 'uju') return 'I will take this stretch carefully. Rest your eyes while the road is clear.';
+  if (outgoing === 'uju') return 'Back in the seat. Thank you for the steady miles and the saved fuel.';
   return 'Seats changed.';
 }
 

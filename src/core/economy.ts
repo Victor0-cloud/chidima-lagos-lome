@@ -1,9 +1,9 @@
 import { freshCrew } from '../characters/profiles';
-import type { CountryId, GameState } from './types';
+import type { CountryId, GameState, InventoryState } from './types';
 import { usdPerLitre } from '../world/countries';
 
-export const TANK_LITRES = 80;
-export const START_FUEL = 26;
+export const TANK_LITRES = 200;
+export const START_FUEL = 80;
 export const START_CASH = 1200;
 export const START_CAMPAIGN = 43;
 export const CAMPAIGN_GOAL = 1_000_000;
@@ -85,6 +85,16 @@ export function formatUsd(amount: number): string {
   return `${sign}$${body}`;
 }
 
+export function freshInventory(): InventoryState {
+  return {
+    freeGifts: 0,
+    foodVouchers: 0,
+    vehicleSupplies: 0,
+    mysteryRewards: 0,
+    sunsetCollectible: false,
+  };
+}
+
 export function freshState(): GameState {
   return {
     day: 1,
@@ -100,12 +110,16 @@ export function freshState(): GameState {
     skills: [],
     flags: {},
     crew: freshCrew(),
+    inventory: freshInventory(),
   };
 }
 
-/** Litres burned this frame. Coasting still sips; a wide-open throttle drinks. */
-export function fuelBurn(speedMs: number, throttle: number, dt: number): number {
+/**
+ * Litres burned this frame. Coasting still sips; a wide-open throttle drinks.
+ * `burnMultiplier` applies the active driver's fuel profile (Chidima ~1.10, Uju ~0.88).
+ */
+export function fuelBurn(speedMs: number, throttle: number, dt: number, burnMultiplier = 1): number {
   const moving = Math.max(0, speedMs);
-  const rate = 0.004 + 0.018 * Math.max(0, throttle);
+  const rate = (0.0032 + 0.013 * Math.max(0, throttle)) * burnMultiplier;
   return moving * rate * dt;
 }

@@ -1,10 +1,12 @@
-/** Lagos–Badagry–Seme corridor. The car faces +Z. Nigeria drives on the right. */
+import { FUEL_STOPS, type FuelStationDef } from '../trip/legs';
 
-export const ROAD_HALF = 7.2;
-export const SHOULDER = 2.4;
+/** West Africa corridor (Lagos → Dakar). The car faces +Z and drives on the right. */
+
+export const ROAD_HALF = 8.6;
+export const SHOULDER = 2.6;
 export const ROAD_START_Z = 16;
 export const BORDER_STOP_Z = 1804;
-export const ROAD_END_Z = 4700;
+export const ROAD_END_Z = 15050;
 export const CITY_END_Z = 700;
 export const FUEL_Z = 660;
 /** The Seme approach is the night carriageway from the footage, not the afternoon guess. */
@@ -12,12 +14,12 @@ export const NIGHT_Z = 1560;
 export const BRIDGE = { z0: 1040, z1: 1136 };
 export const CROSS_STREETS = [230, 410, 560];
 export const CROSS_HALF_WIDTH = 6;
-export const GATE_X = 18;
+export const GATE_X = 20;
 
-/** Lane centres, +X is the right-hand side when facing +Z. */
+/** Wide 4-lane centres (+X is the right-hand outbound side when facing +Z). */
 export const LANES = {
-  outbound: [1.75, 5.05],
-  inbound: [-1.75, -5.05],
+  outbound: [2.15, 6.15],
+  inbound: [-2.15, -6.15],
 };
 
 export function rpSmooth(e0: number, e1: number, x: number): number {
@@ -97,6 +99,14 @@ export function rpInBlock(ctx: BlockCtx, x: number, z: number, w: number, d: num
   return [cx, cz];
 }
 
+export function fuelStationNear(x: number, z: number): FuelStationDef | null {
+  if (Math.abs(x - 4.2) >= 10.5) return null;
+  for (const stop of FUEL_STOPS) {
+    if (Math.abs(z - stop.z) < 18) return stop;
+  }
+  return null;
+}
+
 export function nearFuel(x: number, z: number): boolean {
-  return Math.abs(x - 4.2) < 8 && Math.abs(z - FUEL_Z) < 14;
+  return fuelStationNear(x, z) !== null;
 }

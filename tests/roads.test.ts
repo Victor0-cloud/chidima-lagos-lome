@@ -73,10 +73,27 @@ describe('roads', () => {
     const bumped = stepDrive(
       { x: 0, z: 0, heading: 0, speed: 10 },
       { throttle: 1, steer: 0 },
-      { maxForward: 20, offRoad: false, blocked: (x, z) => z > 1 },
+      { maxForward: 20, offRoad: false, blocked: (_x, z) => z > 1 },
       0.5,
     );
     expect(bumped.impact).toBe(true);
     expect(bumped.body.z).toBeLessThanOrEqual(1);
+
+    // Steering right (+1) turns toward screen-right (-X), and steering left (-1) turns toward screen-left (+X)
+    const turnedRight = stepDrive(
+      { x: 0, z: 0, heading: 0, speed: 12 },
+      { throttle: 1, steer: 1 },
+      { maxForward: 20, offRoad: false, blocked: () => false },
+      0.4,
+    );
+    expect(turnedRight.body.x).toBeLessThan(0);
+
+    const turnedLeft = stepDrive(
+      { x: 0, z: 0, heading: 0, speed: 12 },
+      { throttle: 1, steer: -1 },
+      { maxForward: 20, offRoad: false, blocked: () => false },
+      0.4,
+    );
+    expect(turnedLeft.body.x).toBeGreaterThan(0);
   });
 });
