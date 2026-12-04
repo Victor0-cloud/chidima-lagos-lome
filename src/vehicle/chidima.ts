@@ -298,13 +298,13 @@ export function createChidima(): ChidimaRig {
       outsideFigs.uju.visible = true;
       const bounceC = celebrate ? Math.abs(Math.sin(clockSec * 8)) * 0.14 : 0;
       const bounceU = celebrate ? Math.abs(Math.sin(clockSec * 8 + 1.2)) * 0.14 : 0;
-      // Full-body stylized Chidima & Uju standing beside & in front of the orange SUV
-      outsideFigs.chidima.position.set(1.52, bounceC, 0.72);
-      outsideFigs.chidima.scale.setScalar(0.98);
-      outsideFigs.chidima.rotation.y = 0.85;
-      outsideFigs.uju.position.set(1.48, bounceU, -0.35);
-      outsideFigs.uju.scale.setScalar(0.98);
-      outsideFigs.uju.rotation.y = 1.05;
+      // Full-body stylized Uju (left, purple pants) & Chidima (right, purple vest) standing cleanly side-by-side beside the SUV
+      outsideFigs.uju.position.set(1.58, bounceU, 1.15);
+      outsideFigs.uju.scale.setScalar(0.95);
+      outsideFigs.uju.rotation.y = 0.72;
+      outsideFigs.chidima.position.set(2.22, bounceC, 0.35);
+      outsideFigs.chidima.scale.setScalar(0.95);
+      outsideFigs.chidima.rotation.y = 0.72;
     },
     setCrewScenePose: (pose, sideSign = 1, celebrate = false, clockSec = 0) => {
       crewExited = true;
@@ -314,40 +314,41 @@ export function createChidima(): ChidimaRig {
       outsideFigs.uju.visible = true;
       const bounceC = celebrate ? Math.abs(Math.sin(clockSec * 7.5)) * 0.12 : 0;
       const bounceU = celebrate ? Math.abs(Math.sin(clockSec * 7.5 + 1.1)) * 0.12 : 0;
-      const faceYaw = sideSign > 0 ? 0.55 : -0.55;
+      const faceYaw = sideSign > 0 ? 0.58 : -0.58;
       if (pose === 'joint-front') {
-        outsideFigs.chidima.position.set(-0.52, bounceC, 2.88);
-        outsideFigs.uju.position.set(0.42, bounceU, 2.86);
-        outsideFigs.chidima.rotation.y = 0.12;
-        outsideFigs.uju.rotation.y = -0.14;
+        // Screen-left = Uju (-X), Screen-right = Chidima (+X) facing front camera
+        outsideFigs.uju.position.set(-0.44, bounceU, 2.9);
+        outsideFigs.chidima.position.set(0.44, bounceC, 2.9);
+        outsideFigs.uju.rotation.y = 0.08;
+        outsideFigs.chidima.rotation.y = -0.08;
       } else if (pose === 'landmark-pair') {
-        outsideFigs.chidima.position.set(sideSign * 1.95, bounceC, 1.35);
-        outsideFigs.uju.position.set(sideSign * 1.95, bounceU, 0.35);
+        outsideFigs.uju.position.set(sideSign * 1.92, bounceU, 1.25);
+        outsideFigs.chidima.position.set(sideSign * 2.45, bounceC, 0.45);
+        outsideFigs.uju.rotation.y = -faceYaw;
         outsideFigs.chidima.rotation.y = -faceYaw;
-        outsideFigs.uju.rotation.y = -faceYaw * 1.1;
       } else if (pose === 'dining') {
-        outsideFigs.chidima.position.set(sideSign * 3.1, bounceC, -0.4);
-        outsideFigs.uju.position.set(sideSign * 3.1, bounceU, 0.65);
-        outsideFigs.chidima.rotation.y = sideSign * 1.3;
-        outsideFigs.uju.rotation.y = sideSign * 1.7;
+        outsideFigs.uju.position.set(sideSign * 3.05, bounceU, 0.65);
+        outsideFigs.chidima.position.set(sideSign * 3.15, bounceC, -0.35);
+        outsideFigs.uju.rotation.y = sideSign * 1.5;
+        outsideFigs.chidima.rotation.y = sideSign * 1.35;
       } else if (pose === 'horses') {
-        outsideFigs.chidima.position.set(sideSign * 3.8, bounceC, 1.25);
-        outsideFigs.uju.position.set(sideSign * 3.9, bounceU, 0.2);
-        outsideFigs.chidima.rotation.y = -sideSign * 0.8;
-        outsideFigs.uju.rotation.y = -sideSign * 0.95;
+        outsideFigs.uju.position.set(sideSign * 3.85, bounceU, 1.05);
+        outsideFigs.chidima.position.set(sideSign * 3.9, bounceC, 0.12);
+        outsideFigs.uju.rotation.y = -sideSign * 0.88;
+        outsideFigs.chidima.rotation.y = -sideSign * 0.85;
       } else if (pose === 'beach') {
-        outsideFigs.chidima.position.set(sideSign * 2.45, bounceC, 1.45);
-        outsideFigs.uju.position.set(sideSign * 2.45, bounceU, 0.48);
-        outsideFigs.chidima.rotation.y = -sideSign * 0.55;
-        outsideFigs.uju.rotation.y = -sideSign * 0.72;
+        outsideFigs.uju.position.set(sideSign * 2.42, bounceU, 1.32);
+        outsideFigs.chidima.position.set(sideSign * 2.88, bounceC, 0.48);
+        outsideFigs.uju.rotation.y = -sideSign * 0.65;
+        outsideFigs.chidima.rotation.y = -sideSign * 0.65;
       } else {
-        outsideFigs.chidima.position.set(1.56, bounceC, 0.72);
-        outsideFigs.uju.position.set(1.52, bounceU, -0.32);
-        outsideFigs.chidima.rotation.y = 0.78;
-        outsideFigs.uju.rotation.y = 1.02;
+        outsideFigs.uju.position.set(1.58, bounceU, 1.15);
+        outsideFigs.chidima.position.set(2.22, bounceC, 0.35);
+        outsideFigs.uju.rotation.y = 0.72;
+        outsideFigs.chidima.rotation.y = 0.72;
       }
-      outsideFigs.chidima.scale.setScalar(0.98);
-      outsideFigs.uju.scale.setScalar(0.98);
+      outsideFigs.chidima.scale.setScalar(0.95);
+      outsideFigs.uju.scale.setScalar(0.95);
     },
     triggerWave: () => {
       waveRemain = 2.6;

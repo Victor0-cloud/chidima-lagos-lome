@@ -188,23 +188,34 @@ function seatedTorso(g: THREE.Group, shirt: THREE.Material, skin: THREE.Material
 }
 
 function purpleEyes(g: THREE.Group, y: number): void {
-  const white = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 });
-  const violet = new THREE.MeshStandardMaterial({ color: 0x7c3aed, roughness: 0.15 });
-  const pupilMat = new THREE.MeshStandardMaterial({ color: 0x1e073b, roughness: 0.1 });
+  const white = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.15, emissive: 0xffffff, emissiveIntensity: 0.12 });
+  const violet = new THREE.MeshStandardMaterial({ color: 0x7c3aed, roughness: 0.12, emissive: 0x4c1d95, emissiveIntensity: 0.35 });
+  const irisGlow = new THREE.MeshStandardMaterial({ color: 0xa855f7, roughness: 0.12, emissive: 0x7e22ce, emissiveIntensity: 0.25 });
+  const pupilMat = new THREE.MeshBasicMaterial({ color: 0x120524 });
+  const catchMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
   const browMat = new THREE.MeshStandardMaterial({ color: 0x1e130c, roughness: 0.65 });
   for (const side of [-1, 1]) {
     const x = side * 0.048;
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.025, 12, 10), white);
-    eye.scale.set(1.0, 1.08, 0.65);
-    eye.position.set(x, y, 0.122);
-    const iris = new THREE.Mesh(new THREE.SphereGeometry(0.017, 10, 10), violet);
-    iris.position.set(x, y, 0.132);
-    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.009, 8, 8), pupilMat);
-    pupil.position.set(x, y, 0.143);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.028, 14, 12), white);
+    eye.scale.set(0.95, 1.08, 0.56);
+    eye.position.set(x, y, 0.126);
+    const iris = new THREE.Mesh(new THREE.SphereGeometry(0.02, 12, 10), violet);
+    iris.scale.set(1, 1.04, 0.44);
+    iris.position.set(x, y, 0.138);
+    const inner = new THREE.Mesh(new THREE.SphereGeometry(0.015, 10, 8), irisGlow);
+    inner.scale.set(1, 1.02, 0.38);
+    inner.position.set(x, y, 0.143);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.01, 10, 8), pupilMat);
+    pupil.scale.set(1, 1, 0.34);
+    pupil.position.set(x, y, 0.146);
+    const catchBig = new THREE.Mesh(new THREE.SphereGeometry(0.005, 8, 6), catchMat);
+    catchBig.position.set(x - 0.006, y + 0.007, 0.149);
+    const lash = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.004, 6, 12, Math.PI), browMat);
+    lash.position.set(x, y + 0.002, 0.135);
     const brow = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.008, 0.01), browMat);
-    brow.position.set(x, y + 0.034, 0.126);
-    brow.rotation.z = side * -0.1;
-    g.add(eye, iris, pupil, brow);
+    brow.position.set(x, y + 0.038, 0.128);
+    brow.rotation.z = side * -0.12;
+    g.add(eye, iris, inner, pupil, catchBig, lash, brow);
   }
 }
 
