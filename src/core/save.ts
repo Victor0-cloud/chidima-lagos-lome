@@ -1,5 +1,6 @@
 import type { DriveMode, GameState, SteerMode } from './types';
 import type { FestivalProgress } from '../festival/monrovia-festival';
+import { upgradeLegacyMemoryPhotos } from '../victory/victory-sequence';
 
 export const SAVE_KEY = 'chidima-save-v1';
 
@@ -54,6 +55,9 @@ export function decodeSave(raw: string | null): SaveData {
     }
     if (parsed.driveMode && !VALID_DRIVE.includes(parsed.driveMode)) {
       parsed.driveMode = 'hold';
+    }
+    if (parsed.festival?.memories?.length) {
+      parsed.festival.memories = upgradeLegacyMemoryPhotos(parsed.festival.memories, true);
     }
     return parsed;
   } catch {

@@ -13,6 +13,7 @@ import { OUAGA_WHEEL_SLICES, PrizeWheelManager, type WheelSpinOutcome } from './
 import { CAMERA_ANGLES, type PhotoSession } from './photo/travel-camera';
 import { TravelMemoryManager } from './photo/travel-memory';
 import type { CardModel, ChoiceButton } from './ui/hud';
+import { isValidPhotoUrl, resolveFullBody2DPhoto } from './victory/victory-sequence';
 import { countryById } from './world/countries';
 
 export function buildPhotoStudioCard(session: PhotoSession, state: GameState, progress: FestivalProgress): CardModel {
@@ -322,7 +323,7 @@ export function buildAlbumCard(
   progress: FestivalProgress,
   raised: { cancer: number; autism: number },
   filterCountry: CountryId | 'all',
-  returnTo: 'drive' | 'festival' | 'jamestown' | 'ouaga' | 'bassam',
+  returnTo: 'drive' | 'festival' | 'jamestown' | 'ouaga' | 'bassam' | 'dakar',
 ): CardModel {
   const lb = progress.leaderboard;
   const inv = state.inventory ?? freshInventory();
@@ -348,7 +349,12 @@ export function buildAlbumCard(
             `<small>🌍 <b>${countryById(m.countryId).name}</b>${m.city ? ` (${m.city})` : ''} · 🏛️ ${m.landmark ?? m.location}</small><br/>` +
             `<i>Characters: ${m.characters}</i>${m.achievement ? ` · 🏆 <b>${m.achievement}</b>` : ''}<br/>` +
             `<small>${m.caption}</small>` +
-            `${m.photoDataUrl ? `<img src="${m.photoDataUrl}" style="display:block;width:100%;max-height:280px;object-fit:contain;background:#0f172a;border-radius:6px;margin-top:5px;border:1.5px solid #14233b"/>` : ''}` +
+            `${(() => {
+              const src = isValidPhotoUrl(m.photoDataUrl) ? resolveFullBody2DPhoto(m, false) : '';
+              return src
+                ? `<img src="${src}" alt="${m.activity ?? m.eventName}" style="display:block;width:100%;max-height:280px;object-fit:contain;background:#0f172a;border-radius:6px;margin-top:5px;border:1.5px solid #14233b"/>`
+                : '';
+            })()}` +
             `</li>`,
         )
         .join('')
@@ -379,7 +385,9 @@ export function buildAlbumCard(
           ? '🎡 Return to Ouagadougou Plaza'
           : returnTo === 'bassam'
             ? '🏖️ Return to Grand-Bassam Beach'
-            : '🚙 Back to Road ▶︎';
+            : returnTo === 'dakar'
+              ? '🎉 Back to Dakar Victory'
+              : '🚙 Back to Road ▶︎';
   choices.push({ id: 'album-close', label: backLabel, tone: 'go' });
 
   void FESTIVAL_POINTS;

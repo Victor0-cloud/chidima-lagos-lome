@@ -84,6 +84,10 @@ export function isVoiceMuted(): boolean {
   return voiceMuted;
 }
 
+export function isVoiceSpeaking(): boolean {
+  return Boolean(activeAudio && !activeAudio.paused);
+}
+
 export function stopCurrentVoice(): void {
   sequenceToken += 1;
   if (activeAudio) {

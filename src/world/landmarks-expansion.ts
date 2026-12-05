@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { ROAD_HALF } from './roads';
 import { routePose } from './route';
 import { makePerson, type Person } from './people';
+import { buildCitySkylineCluster, buildNationalLandmarksArchitecture } from './architecture-buildings';
 
 function signBanner(text: string, bg: string, fg: string, border = '#14233b'): THREE.CanvasTexture {
   const c = document.createElement('canvas');
@@ -456,6 +457,9 @@ export function buildExpansionLandmarks(scene: THREE.Scene, people: Person[]): v
     grp.rotation.y = pose.heading;
     scene.add(grp);
   }
+
+  buildCitySkylineCluster(scene);
+  buildNationalLandmarksArchitecture(scene);
 
   void laterite;
 }

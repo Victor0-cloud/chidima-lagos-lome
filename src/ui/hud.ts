@@ -7,6 +7,7 @@ import { SCENARIOS } from '../scenarios/catalog';
 import { ROAD_EVENTS } from '../scenarios/road-events';
 import { FUEL_STOPS } from '../trip/legs';
 import { countryById } from '../world/countries';
+import { landmarkPhotoUrl, ROAD_PHOTO_LANDMARKS } from '../world/landmark-photos';
 
 export interface ChoiceButton {
   id: string;
@@ -78,6 +79,9 @@ export interface Hud {
   setControlConfig: (steer: SteerMode, drive: DriveMode) => void;
   setAutoDriveVisual: (on: boolean) => void;
   setTurboVisual: (on: boolean) => void;
+  setBoostMeter: (remainingSec: number, totalSec: number) => void;
+  isToastBusy: () => boolean;
+  showBoostReaction: (text: string) => void;
   openPadPicker: () => void;
   closePadPicker: () => void;
   isPickerOpen: () => boolean;
@@ -175,15 +179,52 @@ function barColor(val: number): string {
 let heroPortraitImg: HTMLImageElement | null = null;
 const heroPortraitWaiters = new Set<() => void>();
 
+export function portraitUrl(who: 'uju' | 'chidima'): string {
+  const base = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
+  return `${base}photos/portrait-${who}.jpg`;
+}
+
+const characterPortraitCache: Partial<Record<'uju' | 'chidima', HTMLImageElement>> = {};
+const characterPortraitWaiters: Record<'uju' | 'chidima', Set<() => void>> = {
+  uju: new Set(),
+  chidima: new Set(),
+};
+
+function ensureCharacterPortraitImage(who: 'uju' | 'chidima', onReady: () => void): HTMLImageElement | null {
+  if (typeof Image === 'undefined') return null;
+  let img = characterPortraitCache[who];
+  if (!img) {
+    img = new Image();
+    characterPortraitCache[who] = img;
+    img.onload = () => {
+      characterPortraitWaiters[who].forEach((fn) => fn());
+      characterPortraitWaiters[who].clear();
+    };
+    img.onerror = () => {
+      if (characterPortraitCache[who] === img) delete characterPortraitCache[who];
+      characterPortraitWaiters[who].clear();
+    };
+    img.src = portraitUrl(who);
+  }
+  if (img.complete && img.naturalWidth > 0) return img;
+  characterPortraitWaiters[who].add(onReady);
+  return null;
+}
+
 function ensureHeroPortraitImage(onReady: () => void): HTMLImageElement | null {
   if (typeof Image === 'undefined') return null;
   if (!heroPortraitImg) {
-    heroPortraitImg = new Image();
-    heroPortraitImg.onload = () => {
+    const img = new Image();
+    heroPortraitImg = img;
+    img.onload = () => {
       heroPortraitWaiters.forEach((fn) => fn());
       heroPortraitWaiters.clear();
     };
-    heroPortraitImg.src = `${import.meta.env.BASE_URL}photos/ghana-jamestown-hero.jpg`;
+    img.onerror = () => {
+      if (heroPortraitImg === img) heroPortraitImg = null;
+      heroPortraitWaiters.clear();
+    };
+    img.src = `${import.meta.env.BASE_URL}photos/ghana-jamestown-hero.jpg`;
   }
   if (heroPortraitImg.complete && heroPortraitImg.naturalWidth > 0) return heroPortraitImg;
   heroPortraitWaiters.add(onReady);
@@ -197,7 +238,8 @@ function drawStyledPortrait(canvas: HTMLCanvasElement, isUju: boolean): void {
   const h = canvas.height;
   g.clearRect(0, 0, w, h);
 
-  const img = ensureHeroPortraitImage(() => {
+  const who: 'uju' | 'chidima' = isUju ? 'uju' : 'chidima';
+  const img = ensureCharacterPortraitImage(who, () => {
     drawStyledPortrait(canvas, isUju);
   });
 
@@ -214,12 +256,7 @@ function drawStyledPortrait(canvas: HTMLCanvasElement, isUju: boolean): void {
   if (img) {
     const iw = img.naturalWidth;
     const ih = img.naturalHeight;
-    // Left character = Uju (female, purple pants); Right character = Chidima (male, dark pants + purple vest)
-    const sx = isUju ? iw * 0.255 : iw * 0.515;
-    const sy = isUju ? ih * 0.13 : ih * 0.115;
-    const sw = iw * 0.285;
-    const sh = ih * 0.285;
-    g.drawImage(img, sx, sy, sw, sh, cx - rad, cy - rad, rad * 2, rad * 2);
+    g.drawImage(img, 0, 0, iw, ih, cx - rad, cy - rad, rad * 2, rad * 2);
   } else {
     // Immediate vector fallback before image loads: Uju (purple bow + purple pants) vs Chidima (purple vest + rainbow braids)
     g.fillStyle = isUju ? '#7e22ce' : '#1e293b';
@@ -610,11 +647,14 @@ function paintSceneVisual(canvas: HTMLCanvasElement, vis: CardSceneVisual): void
 }
 
 export function mountHud(root: HTMLElement): Hud {
+  ensureCharacterPortraitImage('uju', () => {});
+  ensureCharacterPortraitImage('chidima', () => {});
   root.innerHTML = `
     <div class="stage">
       <div class="view"></div>
       <canvas id="hud-canvas" class="hud-canvas"></canvas>
       <div class="fatigue-vignette" id="fatigue-vignette"></div>
+      <div class="boost-vignette" id="boost-vignette"></div>
       <div class="hud">
         <div class="top" id="top-hud-bar">
           <div class="meters">
@@ -809,6 +849,16 @@ export function mountHud(root: HTMLElement): Hud {
         </div>
 
         <div id="pilot-chip" class="pilot-chip slab hidden"></div>
+        <div id="boost-hud" class="boost-hud hidden" aria-live="polite">
+          <div class="bh-icon" aria-hidden="true">🔥⚡</div>
+          <div class="bh-body">
+            <div class="bh-row">
+              <span class="bh-title">TURBO BOOST</span>
+              <span id="boost-time" class="bh-time">5.0s</span>
+            </div>
+            <div class="bh-track"><div id="boost-fill" class="bh-fill"></div></div>
+          </div>
+        </div>
 
         <!-- Side-Middle Corner Peeking Guy + Compact Speech Bubble (never blocks top buttons!) -->
         <div id="toast" class="peek-messenger">
@@ -1143,10 +1193,14 @@ export function mountHud(root: HTMLElement): Hud {
     const westExt = ROAD_EVENTS.filter((e) => ['guinea', 'mali', 'gambia'].includes(e.countryId))
       .map((e) => `<li><b>${e.title}</b> — ${countryById(e.countryId).name} <span class="tag">${e.confidence}</span></li>`)
       .join('');
+    const galleryCards = ROAD_PHOTO_LANDMARKS.map(
+      (lm) =>
+        `<figure class="lm-card"><img src="${landmarkPhotoUrl(lm.file)}" alt="${lm.title} in ${lm.city}, ${lm.countryName}" loading="lazy" /><figcaption><b>${lm.title}</b><span>${lm.city} · ${lm.countryName}</span></figcaption></figure>`,
+    ).join('');
     showCard({
       kicker: 'Lagos to Dakar · 11 countries',
       title: 'West Africa stops',
-      body: `<ol class="journey-list">${coreLines}</ol><p style="margin:6px 0 4px;font-weight:800;font-size:12px">Landmark &amp; Cultural Activity Hubs:</p><ul class="journey-list"><li><b>Ouagadougou Monument Plaza &amp; Lucky Wheel</b> — Burkina Faso</li><li><b>Jamestown Fort (1673), Lighthouse &amp; Trivia</b> — Accra, Ghana</li><li><b>Assoyam Beach, Dining, Horses &amp; Sunset</b> — Grand-Bassam, Côte d’Ivoire</li><li><b>Monrovia Beach RV Camp Meet-and-Greet</b> — Liberia</li>${westExt}<li><b>Dakar Atlantic Corniche Finish</b> — Senegal <span class="tag">Design extrapolation</span></li></ul>`,
+      body: `<p style="margin:2px 0 6px;font-weight:800;font-size:12px">🏛️ Iconic Landmarks &amp; Buildings Along the Route:</p><div class="landmark-gallery" id="landmark-gallery">${galleryCards}</div><ol class="journey-list">${coreLines}</ol><p style="margin:6px 0 4px;font-weight:800;font-size:12px">Landmark &amp; Cultural Activity Hubs:</p><ul class="journey-list"><li><b>Ouagadougou Monument Plaza &amp; Lucky Wheel</b> — Burkina Faso</li><li><b>Jamestown Fort (1673), Lighthouse &amp; Trivia</b> — Accra, Ghana</li><li><b>Assoyam Beach, Dining, Horses &amp; Sunset</b> — Grand-Bassam, Côte d’Ivoire</li><li><b>Monrovia Beach RV Camp Meet-and-Greet</b> — Liberia</li>${westExt}<li><b>Dakar Atlantic Corniche Finish</b> — Senegal <span class="tag">Design extrapolation</span></li></ul>`,
       choices: [
         { id: 'visit-ouaga', label: '🎡 Visit Ouagadougou Plaza & Lucky Wheel (Burkina Faso)', tone: 'go' },
         { id: 'visit-jamestown', label: '⚓ Visit James Fort & Lighthouse + Trivia (Ghana)', tone: 'go' },
@@ -1302,11 +1356,14 @@ export function mountHud(root: HTMLElement): Hud {
           : undefined);
 
     if (portraitKey) {
-      photoImg.classList.add('hidden');
-      guyCanvas.classList.remove('hidden');
-      drawStyledPortrait(guyCanvas, portraitKey === 'uju');
+      guyCanvas.classList.add('hidden');
+      photoImg.classList.remove('hidden', 'portrait-uju', 'portrait-chidima');
+      photoImg.classList.add(portraitKey === 'uju' ? 'portrait-uju' : 'portrait-chidima');
+      photoImg.alt = portraitKey === 'uju' ? 'Uju' : 'Chidima';
+      photoImg.src = portraitUrl(portraitKey);
     } else {
       photoImg.classList.add('hidden');
+      photoImg.classList.remove('portrait-uju', 'portrait-chidima');
       guyCanvas.classList.remove('hidden');
       paintPeekingGuy(guyCanvas, speaker);
     }
@@ -1664,6 +1721,23 @@ export function mountHud(root: HTMLElement): Hud {
     setTurboVisual: (on) => {
       const btn = root.querySelector('#btn-turbo') as HTMLButtonElement;
       btn.classList.toggle('active-turbo', on);
+    },
+    setBoostMeter: (remainingSec, totalSec) => {
+      const box = root.querySelector('#boost-hud') as HTMLElement;
+      const fill = root.querySelector('#boost-fill') as HTMLElement;
+      const label = root.querySelector('#boost-time') as HTMLElement;
+      const active = remainingSec > 0.01;
+      stage.classList.toggle('boost-active', active);
+      box.classList.toggle('hidden', !active);
+      if (!active) return;
+      const pct = Math.max(0, Math.min(100, (remainingSec / Math.max(0.1, totalSec)) * 100));
+      fill.style.width = `${pct.toFixed(1)}%`;
+      label.textContent = `${remainingSec.toFixed(1)}s`;
+    },
+    isToastBusy: () => performance.now() < toastActiveUntil,
+    showBoostReaction: (text) => {
+      if (performance.now() < toastActiveUntil) return;
+      showPeekBubble('Uju', text, false, 'uju', 2500);
     },
     openPadPicker,
     closePadPicker,

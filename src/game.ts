@@ -1,17 +1,21 @@
 import * as THREE from 'three';
 import {
+  boostEndSound,
+  boostStartSound,
   coinSound,
   honk,
   hopSound,
+  setExhaustRumble,
   shutterSound,
   splashSound,
-  turboSound,
+  stopExhaustRumble,
+  ujuJoyScream,
   unlockAudio,
   uturnSound,
   waveSound,
 } from './audio/horn';
 import { cycleCoteBeachTrack, setBeachMusicTrack, setMusicZone, startMusic } from './audio/music';
-import { speakVoice, unlockVoices } from './audio/voice';
+import { isVoiceMuted, isVoiceSpeaking, speakVoice, unlockVoices } from './audio/voice';
 import { renderPortraits } from './characters/figures';
 import { driverOf, freshCrew, passengerOf, profileOf } from './characters/profiles';
 import {
@@ -125,12 +129,33 @@ import {
   type RouteTrigger,
 } from './trip/legs';
 import { mountHud, type CardModel, type CharityCause } from './ui/hud';
+import { mountVictoryOverlay } from './ui/victory-overlay';
 import { createChidima, seedPreviewSponsors } from './vehicle/chidima';
+import {
+  VICTORY_ARRIVAL_IMG,
+  VICTORY_CELEBRATION_IMG,
+  VICTORY_GROUP_PHOTO_IMG,
+  collectCollagePhotos,
+  collectJourneySelfies,
+  saveVictoryGroupPhoto,
+} from './victory/victory-sequence';
 import { createControls } from './vehicle/controls';
 import { CAR_RADIUS, stepDrive, type Body } from './vehicle/physics';
+import {
+  BOOST_DURATION_SEC,
+  activateTurboBoost,
+  computeBoostMultipliers,
+  createBoostCollectibles,
+  createTurboBoostState,
+  resetBoostCollectibles,
+  stepTurboBoost,
+  tryPickUjuBoostLine,
+  updateBoostCollectibles,
+} from './world/boosters';
 import { createBonusCoins, resetBonusCoins, updateBonusCoins } from './world/coins';
 import { countryById, formatLocalFuel } from './world/countries';
 import { buildLagos, type AABB } from './world/lagos';
+import { COUNTRY_LANDMARKS, landmarkPhotoUrl } from './world/landmark-photos';
 import { exciteNearbyPeople, hasWavingPeopleNear } from './world/people';
 import {
   BORDER_STOP_Z,
@@ -164,10 +189,12 @@ type Modal =
   | null;
 
 const BORDER_ID = 'eight-point-border';
+const LAGOS_START_Z = 4;
 
 export function startGame(root: HTMLElement): void {
   const hud = mountHud(root);
   const stage = root.querySelector('.stage') as HTMLElement;
+  const victoryOverlay = mountVictoryOverlay(stage);
   const save = loadSave();
   const params = new URLSearchParams(location.search);
   const shot = params.get('shot');
@@ -175,6 +202,30 @@ export function startGame(root: HTMLElement): void {
   const reel = params.get('reel') === '1';
   const hold = params.get('hold') === '1';
   const scripted = preview && !params.has('at') && !hold;
+  let debugWarpSession = Boolean(shot || preview || reel);
+  let lastDriveAutosaveAt = 0;
+
+  function stripStaleAtUrlParam(): void {
+    params.delete('at');
+    if (typeof window !== 'undefined' && window.location.search) {
+      const nextUrl = new URL(window.location.href);
+      if (nextUrl.searchParams.has('at')) {
+        nextUrl.searchParams.delete('at');
+        const cleanHref = `${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`;
+        window.history.replaceState(window.history.state, '', cleanHref);
+      }
+    }
+  }
+
+  function isResumableSnapshot(snap: SaveData['snapshot']): snap is NonNullable<SaveData['snapshot']> {
+    if (!snap || snap.phase === 'ended') return false;
+    const z = snap.pose?.z;
+    if (!Number.isFinite(z) || z < 0 || z >= DAKAR_Z - 25) return false;
+    const day = snap.state?.day ?? 1;
+    const minutes = snap.state?.minutes ?? 450;
+    if (z >= SEME_Z && day <= 1 && minutes < 8 * 60 + 30) return false;
+    return true;
+  }
 
   const renderer = new THREE.WebGLRenderer({
     antialias: true,
@@ -182,7 +233,9 @@ export function startGame(root: HTMLElement): void {
     preserveDrawingBuffer: true,
   });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
-  renderer.setSize(hud.view.clientWidth, hud.view.clientHeight);
+  renderer.setSize(hud.view.clientWidth || 1280, hud.view.clientHeight || 800, false);
+  renderer.domElement.style.width = '100%';
+  renderer.domElement.style.height = '100%';
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
@@ -215,6 +268,7 @@ export function startGame(root: HTMLElement): void {
 
   const world = buildLagos(scene);
   const coins = createBonusCoins(scene);
+  const boosters = createBoostCollectibles(scene);
   const traffic = createTraffic();
   for (const car of traffic) scene.add(car.mesh);
   const chidima = createChidima();
@@ -284,6 +338,8 @@ export function startGame(root: HTMLElement): void {
   let driveMode: DriveMode = hasSavedPrefs ? (save.driveMode ?? (steer === 'circle' ? 'auto' : 'hold')) : 'auto';
   let autoDriveOn = driveMode === 'auto';
   let turboOn = false;
+  let boostState = createTurboBoostState();
+  let boostVisualPower = 0;
   let hopY = 0;
   let hopVy = 0;
   let lastReverseAt = -1e9;
@@ -324,7 +380,7 @@ export function startGame(root: HTMLElement): void {
   let iceReturnTo: 'drive' | 'festival' = 'festival';
   let lastWaveAt = -1e9;
   let monroviaSnapUrl = '';
-  let modalReturnTarget: 'drive' | 'festival' | 'jamestown' | 'ouaga' | 'bassam' = 'drive';
+  let modalReturnTarget: 'drive' | 'festival' | 'jamestown' | 'ouaga' | 'bassam' | 'dakar' = 'drive';
   let photoSession: PhotoSession | null = null;
   let photoCountdownTimer = 0;
   let albumFilter: CountryId | 'all' = 'all';
@@ -433,13 +489,17 @@ export function startGame(root: HTMLElement): void {
     unlockAudio();
     startMusic();
   } else {
-    hud.showTitle({ continueSave: !!save.snapshot });
+    const resumableSave = isResumableSnapshot(save.snapshot);
+    hud.showTitle({ continueSave: resumableSave });
   }
 
   const portraits = renderPortraits(renderer);
   hud.setPortraits(portraits);
   resize();
   window.addEventListener('resize', resize);
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(() => resize()).observe(hud.view);
+  }
   window.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && hud.isPickerOpen()) {
       hud.closePadPicker();
@@ -487,6 +547,7 @@ export function startGame(root: HTMLElement): void {
     toggleAutoDrive: () => hud.onAutoDriveToggle(),
     skipToBorder() {
       if (mode === 'title') begin(steer, driveMode, true);
+      debugWarpSession = true;
       body.x = 1.8;
       body.z = BORDER_STOP_Z - 8;
       body.speed = 0;
@@ -507,6 +568,7 @@ export function startGame(root: HTMLElement): void {
     },
     jump(z: number) {
       if (mode === 'title') begin(steer, driveMode, true);
+      debugWarpSession = true;
       if (z >= SEME_Z) {
         passed.add('seme');
         world.setBarrierOpen(true);
@@ -634,18 +696,36 @@ export function startGame(root: HTMLElement): void {
     startMusic();
     hud.onChoice = (id) => pick(id);
     syncControlModes(nextSteer, nextDrive, false);
-    if (!fresh && save.snapshot) restore(save.snapshot);
-    else {
+    stripStaleAtUrlParam();
+    debugWarpSession = false;
+    lastDriveAutosaveAt = time;
+    if (!fresh && isResumableSnapshot(save.snapshot)) {
+      modal = null;
+      scenario = null;
+      run = null;
+      activeTrigger = null;
+      activeStation = null;
+      fan = null;
+      paused = false;
+      said.clear();
+      passed.clear();
+      restore(save.snapshot);
+    } else {
+      const startAt = LAGOS_START_Z;
       state = freshState();
-      body = { x: LANES.outbound[0], z: 4, heading: 0, speed: 0 };
+      body = { x: LANES.outbound[0], z: startAt, heading: 0, speed: 0 };
       hopY = 0;
       hopVy = 0;
       uturn = null;
       userLaneX = null;
       lastManualSteerAt = -1e9;
       mode = 'drive';
+      modal = null;
+      scenario = null;
+      run = null;
       said.clear();
       passed.clear();
+      state.countryId = legAt(startAt);
       activeTrigger = null;
       activeStation = null;
       fan = null;
@@ -676,6 +756,13 @@ export function startGame(root: HTMLElement): void {
       raised.cancer = SAMPLE_RAISED.cancer;
       raised.autism = SAMPLE_RAISED.autism;
       resetBonusCoins(coins);
+      stopExhaustRumble();
+      boostState = createTurboBoostState();
+      boostVisualPower = 0;
+      resetBoostCollectibles(boosters);
+      chidima.setBoostVisual(0, time);
+      hud.setBoostMeter(0, BOOST_DURATION_SEC);
+      hud.setTurboVisual(turboOn);
       world.setBarrierOpen(false);
     }
     hud.setCoins(festival.coins, festival.awarenessPoints, false, festival.pinkCoins, festival.blueCoins);
@@ -685,13 +772,23 @@ export function startGame(root: HTMLElement): void {
     hud.onRestart = restartTrip;
     syncApi();
     hud.hideTitle();
-    hud.hideCard();
+    if (mode !== 'card') hud.hideCard();
+    victoryOverlay.hide();
     hud.closePadPicker();
     if (mode === 'drive' && body.z < 25) {
       hud.toast('Uncle Bayo', 'Go well from Lagos to Dakar. Fill on Badagry road; a man with no desk is not the border.');
       said.add('gate');
     }
     persist();
+  }
+
+  function triggerUjuTurboJoy(): void {
+    const dialogueBusy = hud.isToastBusy() || isVoiceSpeaking();
+    const ujuLine = tryPickUjuBoostLine(boostState, dialogueBusy);
+    if (!ujuLine) return;
+    if (!isVoiceMuted()) ujuJoyScream();
+    hud.showBoostReaction(ujuLine);
+    speakVoice('Uju', ujuLine, { who: 'uju' });
   }
 
   function tick(dt: number): void {
@@ -707,8 +804,13 @@ export function startGame(root: HTMLElement): void {
     if (controls.hornEdge()) honk();
     if (controls.turboEdge() && mode === 'drive' && !paused) {
       turboOn = !turboOn;
-      hud.setTurboVisual(turboOn);
-      turboSound();
+      hud.setTurboVisual(turboOn || boostState.active);
+      if (turboOn) {
+        boostStartSound();
+        triggerUjuTurboJoy();
+      } else if (!boostState.active) {
+        boostEndSound();
+      }
       hud.pilotNotice(turboOn ? '⚡ Turbo Boost ON!' : '⚡ Turbo Boost OFF', 1400);
     }
     if (controls.hopEdge() && mode === 'drive' && !paused && !hud.isPickerOpen()) {
@@ -796,6 +898,12 @@ export function startGame(root: HTMLElement): void {
     const carWorldPos = routePose(body.z, body.x, 0);
     const wavingNear = hasWavingPeopleNear(world.people, carWorldPos.x, carWorldPos.z);
     if (!shot && mode === 'drive' && !paused && !hud.isPickerOpen()) {
+      const boostStep = stepTurboBoost(boostState, dt);
+      if (boostStep.justExpired) {
+        boostEndSound();
+        hud.setTurboVisual(turboOn);
+      }
+
       const gained = updateBonusCoins(coins, body.z, body.x, hopY, time, dt);
       if (gained.total > 0) {
         coinSound();
@@ -811,7 +919,24 @@ export function startGame(root: HTMLElement): void {
         if (gained.autism > 0) parts.push(`💙 +${gained.autism} Autism ($${12 * gained.autism} SAMPLE)`);
         hud.pilotNotice(parts.join(' · '), 1800);
       }
+
+      const pickedBoosts = updateBoostCollectibles(boosters, body.z, body.x, hopY, time, dt);
+      if (pickedBoosts > 0) {
+        activateTurboBoost(boostState);
+        boostStartSound();
+        hud.setTurboVisual(true);
+        if (input.throttle >= 0 && !input.reverseHeld && Math.cos(body.heading) >= 0) {
+          body.speed = Math.min(29 * 1.48, Math.max(body.speed + 5.5, 18));
+        }
+        triggerUjuTurboJoy();
+      }
     }
+    const anyTurboActive = !shot && mode === 'drive' && !paused && !hud.isPickerOpen() && (boostState.active || turboOn);
+    setExhaustRumble(anyTurboActive, Math.abs(body.speed) / 36);
+    const boostTarget = anyTurboActive ? 1 : 0;
+    boostVisualPower += (boostTarget - boostVisualPower) * Math.min(1, 8 * dt);
+    chidima.setBoostVisual(boostTarget > 0 ? Math.max(0.35, boostVisualPower) : 0, time);
+    if (!shot) hud.setBoostMeter(mode === 'drive' ? boostState.remaining : 0, BOOST_DURATION_SEC);
     hud.setWaveVisible(!shot && mode === 'drive' && !paused && !hud.isPickerOpen() && wavingNear);
     if (shot === 'night' && !nightDressed) dressNightShot();
     updateTraffic(traffic, body.z, dt, mode !== 'drive' || hold || hud.isPickerOpen(), body.x, body.speed);
@@ -1006,16 +1131,16 @@ export function startGame(root: HTMLElement): void {
       }
     }
 
-    const turboMul = turboOn && !preview ? 1.36 : 1;
-    const baseMax = (preview ? 34 : 29) * turboMul;
+    const { speedMult, accelMult } = computeBoostMultipliers(boostState, turboOn, preview);
+    const baseMax = (preview ? 34 : 29) * speedMult;
     const env = {
       maxForward: cruiseSpeedCap !== undefined ? Math.max(2, Math.min(baseMax, cruiseSpeedCap)) : baseMax,
       offRoad,
       blocked: (x: number, z: number) => hitsWorld(x, z) || (!preview && hitsTraffic(x, z, traffic)),
       profile: preview
         ? undefined
-        : turboOn
-          ? { ...activeProfile, acceleration: activeProfile.acceleration * 1.35 }
+        : accelMult !== 1
+          ? { ...activeProfile, acceleration: activeProfile.acceleration * accelMult }
           : activeProfile,
       fatigue: preview ? 100 : activeBefore.fatigue,
       clockSec: time,
@@ -1128,9 +1253,23 @@ export function startGame(root: HTMLElement): void {
 
     const sub = lineAt(body.z);
     hud.showSub(sub.local, sub.en, sub.who);
+    if (!debugWarpSession && body.z > 12 && body.z < DAKAR_Z - 25 && time - lastDriveAutosaveAt >= 6) {
+      lastDriveAutosaveAt = time;
+      persist();
+    }
     if (offerFan()) return;
     if (offerBorderOrRouteEvent()) return;
-    if (body.z >= DAKAR_Z) arriveDakar();
+    if (body.z >= DAKAR_Z) {
+      body.z = DAKAR_Z;
+      body.speed = 0;
+      stopExhaustRumble();
+      if (passed.has('dakar')) {
+        mode = 'ended';
+        openDakarSummaryCard();
+      } else {
+        arriveDakar();
+      }
+    }
   }
 
   function openFuel(station: FuelStationDef): void {
@@ -1573,24 +1712,34 @@ export function startGame(root: HTMLElement): void {
   }
 
   function showScenarioCard(card: CardModel): void {
-    if (card.choices.some((choice) => choice.id === 'replay' || choice.id === 'share-dakar')) {
-      const original = hud.onChoice;
+    if (
+      card.choices.some(
+        (choice) => choice.id === 'replay' || choice.id === 'share-dakar' || choice.id === 'dakar-album',
+      )
+    ) {
       hud.onChoice = (id) => {
         if (id === 'share-dakar') {
           const url = captureShare();
           hud.showShare(url);
           return;
         }
+        if (id === 'dakar-album') {
+          hud.hideShare();
+          hud.onChoice = (c) => pick(c);
+          openAlbumAndLeaderboard('dakar');
+          return;
+        }
         if (id === 'replay') {
-          hud.onChoice = original;
+          hud.onChoice = (c) => pick(c);
           hud.hideShare();
           hud.hideCard();
           mode = 'title';
           modal = null;
-          begin(steer, driveMode, true);
+          restartTrip();
           return;
         }
-        original(id);
+        hud.onChoice = (c) => pick(c);
+        pick(id);
       };
     }
     hud.showCard(card);
@@ -1865,6 +2014,7 @@ export function startGame(root: HTMLElement): void {
   }
 
   function fanSceneVisual(stop: FanStop): CardModel['sceneVisual'] {
+    const landmarkPhoto = COUNTRY_LANDMARKS[stop.leg];
     return {
       theme: stop.theme,
       landmark: stop.landmark,
@@ -1872,6 +2022,7 @@ export function startGame(root: HTMLElement): void {
       characterRole: stop.role,
       shirtHex: stop.shirtHex,
       hatHex: stop.hatHex,
+      livePhotoUrl: landmarkPhoto ? landmarkPhotoUrl(landmarkPhoto.file) : undefined,
     };
   }
 
@@ -1917,7 +2068,7 @@ export function startGame(root: HTMLElement): void {
     mode = 'card';
     cardOpenedAt = performance.now();
     rpsMatch = null;
-    monroviaSnapUrl = exactDestinationPhoto('liberia', 'group-fans') || snapMonroviaRvPhoto();
+    monroviaSnapUrl = exactDestinationPhoto('liberia', 'group-fans');
     shutterSound();
     if (monroviaSnapUrl) {
       hud.showPolaroid(
@@ -2059,6 +2210,12 @@ export function startGame(root: HTMLElement): void {
     persist();
   }
 
+  function iceBucketPhotoUrl(who: IceParticipant): string {
+    if (who === 'chidima') return landmarkPhotoUrl('ice-bucket-chidima.jpg');
+    if (who === 'uju') return landmarkPhotoUrl('ice-bucket-uju.jpg');
+    return landmarkPhotoUrl('liberia-monrovia.jpg');
+  }
+
   function renderIceBucketView(): void {
     if (!iceState) return;
     const bucketDef = BUCKET_OPTIONS.find((b) => b.id === iceState!.bucket) ?? BUCKET_OPTIONS[0];
@@ -2070,6 +2227,7 @@ export function startGame(root: HTMLElement): void {
         : causePick === 'cancer'
           ? AWARENESS_FACTS.cancer
           : `${AWARENESS_FACTS.cancer} ${AWARENESS_FACTS.autism}`;
+    const artUrl = iceBucketPhotoUrl(iceState.participant);
 
     if (iceState.phase === 'setup') {
       showScenarioCard({
@@ -2085,6 +2243,7 @@ export function startGame(root: HTMLElement): void {
           characterRole: 'Ice Bucket Volunteer',
           shirtHex: iceState.participant === 'uju' ? '#2563eb' : iceState.participant === 'fan' ? '#ca8a04' : '#16a34a',
           hatHex: '#7dd3fc',
+          livePhotoUrl: artUrl,
         },
         body:
           `A respectful, optional splash challenge for Cancer & Autism visibility!<br/>` +
@@ -2119,12 +2278,13 @@ export function startGame(root: HTMLElement): void {
       showScenarioCard({
         kicker: `3... 2... 1... GET READY! · ${whoLabel}`,
         title: 'Pour the Ice Bucket!',
-        speaker: 'Crowd Countdown',
+        speaker: whoLabel,
         sceneVisual: {
           theme: 'ice-bucket',
           landmark: `${bucketDef.label} over ${whoLabel}`,
           shirtHex: iceState.participant === 'uju' ? '#2563eb' : '#16a34a',
           hatHex: '#38bdf8',
+          livePhotoUrl: artUrl,
         },
         body: `Tap <b>💧 POUR NOW!</b> when the needle crosses the center green sweet-spot!`,
         timingMeter: true,
@@ -2156,15 +2316,21 @@ export function startGame(root: HTMLElement): void {
         landmark: `${iceState.locationName} · +${iceState.pointsAwarded} ✨`,
         shirtHex: iceState.participant === 'uju' ? '#2563eb' : '#16a34a',
         hatHex: '#38bdf8',
+        livePhotoUrl: artUrl,
       },
       body:
         `${iceState.reaction}<br/><br/>` +
         `<small>🎗️🧩 <b>Awareness Spotlight:</b> ${factText}</small>`,
       choices: [
         {
+          id: 'ice-save-photo',
+          label: '📸 Save Ice Bucket Photo to Travel Album',
+          tone: 'go',
+        },
+        {
           id: 'ice-replay',
           label: '🔁 Nominate Next Person (Chidima / Uju / Fan)',
-          tone: 'go',
+          tone: 'alt',
         },
         {
           id: 'ice-exit',
@@ -2275,26 +2441,58 @@ export function startGame(root: HTMLElement): void {
         festival.leaderboard.iceBucketRuns += 1;
         unlockFestivalAch('ice-bucket-hero');
         grantBonus(resolved.pointsAwarded, 50, '🧊 Ice Bucket Awareness Pour!');
-        const snap = snapMonroviaRvPhoto();
-        if (snap) {
-          hud.showPolaroid(
-            snap,
-            `🧊 ${resolved.countryId.toUpperCase()} ICE BUCKET SPLASH`,
-            `${iceParticipantLabel(resolved.participant, fanLabel)} · +${resolved.pointsAwarded} ✨`,
-          );
-        }
-        addTravelMemory(festival, {
+        const iceArtUrl = iceBucketPhotoUrl(resolved.participant);
+        hud.showPolaroid(
+          iceArtUrl,
+          `🧊 ${resolved.countryId.toUpperCase()} ICE BUCKET SPLASH`,
+          `${iceParticipantLabel(resolved.participant, fanLabel)} · +${resolved.pointsAwarded} ✨`,
+        );
+        const speakerName =
+          resolved.participant === 'uju'
+            ? 'Uju'
+            : resolved.participant === 'chidima'
+              ? 'Chidima'
+              : fanLabel;
+        speakVoice(speakerName, resolved.reaction, {
+          who: resolved.participant === 'fan' ? undefined : resolved.participant,
+        });
+        TravelMemoryManager.save(festival, {
           id: `mem-ice-${resolved.countryId}-${festival.leaderboard.iceBucketRuns}`,
           countryId: resolved.countryId,
-          location: resolved.locationName,
-          eventName: 'Ice Bucket Awareness Challenge',
+          city: resolved.countryId === 'ghana' ? 'Accra' : 'Monrovia',
+          landmark: resolved.locationName,
+          activity: 'Ice Bucket Awareness Challenge',
           characters: `${iceParticipantLabel(resolved.participant, fanLabel)}, Chidima & Uju`,
-          photoDataUrl: snap || undefined,
+          photoDataUrl: iceArtUrl,
           achievement: 'Ice Bucket Splash Hero',
           day: state.day,
           caption: resolved.reaction,
         });
+        persist();
         renderIceBucketView();
+        return;
+      }
+      if (id === 'ice-save-photo') {
+        const fanLabel =
+          iceState.countryId === 'ghana' ? 'Kwame Boateng' : 'Korpo Freeman';
+        const iceArtUrl = iceBucketPhotoUrl(iceState.participant);
+        TravelMemoryManager.save(festival, {
+          id: `mem-ice-${iceState.countryId}-${Math.max(1, festival.leaderboard.iceBucketRuns)}`,
+          countryId: iceState.countryId,
+          city: iceState.countryId === 'ghana' ? 'Accra' : 'Monrovia',
+          landmark: iceState.locationName,
+          activity: 'Ice Bucket Awareness Challenge',
+          characters: `${iceParticipantLabel(iceState.participant, fanLabel)}, Chidima & Uju`,
+          photoDataUrl: iceArtUrl,
+          achievement: 'Ice Bucket Splash Hero',
+          day: state.day,
+          caption: iceState.reaction || 'Ice Bucket Challenge splash for Cancer & Autism awareness!',
+        });
+        persist();
+        hud.toast(
+          iceState.participant === 'uju' ? 'Uju' : 'Chidima',
+          'Ice Bucket Challenge photo saved to Travel Memory Album!',
+        );
         return;
       }
       if (id === 'ice-replay') {
@@ -2482,7 +2680,8 @@ export function startGame(root: HTMLElement): void {
         : `${base}photos/cote-bassam.jpg`;
     }
     if (countryId === 'liberia') return `${base}photos/liberia-monrovia.jpg`;
-    return '';
+    if (countryId === 'senegal') return `${base}photos/dakar-victory-arrival.jpg`;
+    return `${base}photos/nigeria-lagos-hero.jpg`;
   }
 
   function takePhotoSnapshot(): void {
@@ -2868,12 +3067,34 @@ export function startGame(root: HTMLElement): void {
     }
   }
 
-  function openAlbumAndLeaderboard(returnTo: 'drive' | 'festival' | 'jamestown' | 'ouaga' | 'bassam' = 'drive'): void {
-    modalReturnTarget = returnTo;
+  function openDakarSummaryCard(): void {
+    const names = trip.signatures.length ? trip.signatures.join(', ') : 'none yet';
+    const summary = `${formatDay(state.day)}, ${formatClock(state.minutes)} · Cash ${formatUsd(state.cash)} · Campaign ${formatUsd(state.campaign)} · SAMPLE Charity: Cancer ${formatUsd(raised.cancer)}, Autism ${formatUsd(raised.autism)} · Signatures (${trip.signatures.length}): ${names}`;
+    mode = 'ended';
+    modal = 'trip';
+    body.speed = 0;
+    body.z = Math.min(body.z, DAKAR_Z);
+    showScenarioCard({
+      kicker: `${formatDay(state.day)} · Dakar, Senegal · Journey Complete`,
+      title: 'Lagos to Dakar!',
+      body: summary,
+      choices: [
+        { id: 'share-dakar', label: 'View share card', tone: 'alt' },
+        { id: 'dakar-album', label: '🏆 Open Journey Memories', tone: 'alt' },
+        { id: 'replay', label: 'Drive Lagos to Dakar again', tone: 'go' },
+      ],
+    });
+  }
+
+  function openAlbumAndLeaderboard(
+    returnTo: 'drive' | 'festival' | 'jamestown' | 'ouaga' | 'bassam' | 'dakar' = 'drive',
+  ): void {
+    const safeTarget = passed.has('dakar') ? 'dakar' : returnTo;
+    modalReturnTarget = safeTarget;
     modal = 'album';
     mode = 'card';
     body.speed = 0;
-    showScenarioCard(buildAlbumCard(state, festival, raised, albumFilter, returnTo));
+    showScenarioCard(buildAlbumCard(state, festival, raised, albumFilter, safeTarget));
   }
 
   function pickAlbum(id: string): void {
@@ -2933,6 +3154,10 @@ export function startGame(root: HTMLElement): void {
       showScenarioCard(buildBassamCard(state, festival, beachState, bassamPhotoUrl));
       return;
     }
+    if (modalReturnTarget === 'dakar' || passed.has('dakar')) {
+      openDakarSummaryCard();
+      return;
+    }
     closeModal();
   }
 
@@ -2986,21 +3211,42 @@ export function startGame(root: HTMLElement): void {
     if (passed.has('dakar')) return;
     passed.add('dakar');
     body.speed = 0;
+    stopExhaustRumble();
     mode = 'ended';
     modal = 'trip';
     honk();
     hud.burst();
-    const names = trip.signatures.length ? trip.signatures.join(', ') : 'none yet';
-    showScenarioCard({
-      kicker: `${formatDay(state.day)} · Dakar, Senegal · Journey Complete`,
-      title: 'Lagos to Dakar!',
-      body: `Chidima the car has crossed eleven West African countries to the Atlantic Corniche in Dakar! ${formatDay(state.day)}, ${formatClock(state.minutes)}. Purse remaining: ${formatUsd(state.cash)}. Campaign goal meter: ${formatUsd(state.campaign)}. Crew fatigue — Chidima: ${Math.round(state.crew.chidima.fatigue)}%, Uju: ${Math.round(state.crew.uju.fatigue)}%. Morale ${Math.round(trip.morale)}, stamina ${Math.round(trip.stamina)}, stomach ${Math.round(trip.stomach)}. SAMPLE charity: cancer ${formatUsd(raised.cancer)}, autism ${formatUsd(raised.autism)}. Ribbon signatures (${trip.signatures.length}): ${names}.`,
-      choices: [
-        { id: 'share-dakar', label: 'View share card', tone: 'alt' },
-        { id: 'replay', label: 'Drive Lagos to Dakar again', tone: 'go' },
-      ],
-    });
+
+    const journeySlides = collectJourneySelfies(festival.memories);
+    const collageSlides = collectCollagePhotos(festival.memories);
+    const actualSelfieCount = festival.memories.filter((m) => Boolean(m.photoDataUrl)).length;
+    saveVictoryGroupPhoto(festival, state.day, trip.signatures.length, actualSelfieCount);
     persist();
+
+    const names = trip.signatures.length ? trip.signatures.join(', ') : 'none yet';
+    const summary = `${formatDay(state.day)}, ${formatClock(state.minutes)} · Cash ${formatUsd(state.cash)} · Campaign ${formatUsd(state.campaign)} · SAMPLE Charity: Cancer ${formatUsd(raised.cancer)}, Autism ${formatUsd(raised.autism)} · Signatures (${trip.signatures.length}): ${names}`;
+
+    victoryOverlay.start({
+      slides: journeySlides,
+      collageSlides,
+      arrivalUrl: landmarkPhotoUrl(VICTORY_ARRIVAL_IMG),
+      celebrationUrl: landmarkPhotoUrl(VICTORY_CELEBRATION_IMG),
+      groupPhotoUrl: landmarkPhotoUrl(VICTORY_GROUP_PHOTO_IMG),
+      statsSummary: summary,
+      onOpenAlbum: () => {
+        victoryOverlay.hide();
+        openAlbumAndLeaderboard('dakar');
+      },
+      onShareCard: () => {
+        victoryOverlay.hide();
+        openDakarSummaryCard();
+        hud.showShare(captureShare());
+      },
+      onReplay: () => {
+        victoryOverlay.hide();
+        restartTrip();
+      },
+    });
   }
 
   function waveOn(): void {
@@ -3203,6 +3449,7 @@ export function startGame(root: HTMLElement): void {
     }
     if (mode !== 'drive' || modal !== null) return;
     paused = true;
+    persist();
     showTrip({
       kicker: `${countryById(state.countryId).name} · Paused`,
       title: 'Paused',
@@ -3324,7 +3571,7 @@ export function startGame(root: HTMLElement): void {
         body.heading,
       );
       const ahead = routePose(body.z + dir * (windy ? 34 : 20), body.x * 0.65, 0);
-      camera.fov = windy ? 70 : 68;
+      camera.fov = (windy ? 70 : 68) + 4.8 * boostVisualPower;
       desired.set(back.x, back.y + (windy ? 4.8 : 3.45) + hopY * 0.35, back.z);
       look.set(ahead.x, ahead.y + 1.35 + hopY * 0.25, ahead.z);
     };
@@ -3557,6 +3804,8 @@ export function startGame(root: HTMLElement): void {
     camera.aspect = w / Math.max(1, h);
     camera.updateProjectionMatrix();
     renderer.setSize(w, h, false);
+    renderer.domElement.style.width = '100%';
+    renderer.domElement.style.height = '100%';
   }
 
   function persist(): boolean {
@@ -3570,6 +3819,7 @@ export function startGame(root: HTMLElement): void {
             : mode === 'ended'
               ? 'ended'
               : 'drive';
+    const preservedSnapshot = isResumableSnapshot(save.snapshot) ? save.snapshot : null;
     const data: SaveData = {
       v: 1,
       steer,
@@ -3585,8 +3835,8 @@ export function startGame(root: HTMLElement): void {
       },
       raised: { ...raised },
       snapshot:
-        phase === 'title'
-          ? null
+        debugWarpSession || phase === 'title'
+          ? preservedSnapshot
           : {
               state: {
                 ...state,

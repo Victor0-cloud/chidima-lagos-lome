@@ -159,6 +159,21 @@ export function makeUju(): THREE.Group {
   return g;
 }
 
+function addLimbSegment(
+  parent: THREE.Group,
+  from: THREE.Vector3,
+  to: THREE.Vector3,
+  radius: number,
+  mat: THREE.Material,
+): void {
+  const delta = to.clone().sub(from);
+  const len = Math.max(0.02, delta.length());
+  const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(radius, len, 6, 10), mat);
+  mesh.position.copy(from).addScaledVector(delta, 0.5);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.normalize());
+  parent.add(mesh);
+}
+
 function seatedTorso(g: THREE.Group, shirt: THREE.Material, skin: THREE.Material, broad: boolean): void {
   const shoulderW = broad ? 1.1 : 1.0;
   const chest = new THREE.Mesh(new THREE.CapsuleGeometry(0.125, 0.22, 8, 14), shirt);
@@ -170,6 +185,15 @@ function seatedTorso(g: THREE.Group, shirt: THREE.Material, skin: THREE.Material
   shoulders.rotation.z = Math.PI / 2;
   shoulders.position.set(0, 0.44, 0.005);
   g.add(shoulders);
+
+  const portraitArms = new THREE.Group();
+  const driverArms = new THREE.Group();
+  driverArms.visible = false;
+  const passengerArms = new THREE.Group();
+  passengerArms.visible = false;
+
+  const watchBand = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.35 });
+  const watchFace = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.2 });
 
   for (const side of [-1, 1]) {
     const sx = side * 0.15;
@@ -183,8 +207,52 @@ function seatedTorso(g: THREE.Group, shirt: THREE.Material, skin: THREE.Material
     foreArm.rotation.z = side * 0.16;
     const hand = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 8), skin);
     hand.position.set(sx * 0.98, 0.205, 0.205);
-    g.add(upperArm, foreArm, hand);
+    portraitArms.add(upperArm, foreArm, hand);
+
+    // Driver pose: both hoodie-sleeved arms reaching forward onto the steering wheel (10 & 2 o'clock)
+    const dShoulder = new THREE.Vector3(sx, 0.44, 0.01);
+    const dElbow = new THREE.Vector3(side * 0.19, 0.365, 0.21);
+    const dHandPos = new THREE.Vector3(side * 0.175, 0.422, 0.42);
+    addLimbSegment(driverArms, dShoulder, dElbow, 0.038, shirt);
+    addLimbSegment(driverArms, dElbow, dHandPos, 0.034, shirt);
+    const dHand = new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 10), skin);
+    dHand.position.copy(dHandPos);
+    driverArms.add(dHand);
+    if (side === 1) {
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.008, 6, 14), watchBand);
+      band.position.set(side * 0.18, 0.41, 0.37);
+      const face = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.024, 0.014), watchFace);
+      face.position.set(side * 0.182, 0.442, 0.37);
+      driverArms.add(band, face);
+    }
+
+    // Passenger pose: outer hand cheerfully lifted near window, inner hand relaxed in lap
+    const pShoulder = new THREE.Vector3(sx, 0.44, 0.01);
+    if (side === -1) {
+      const pElbow = new THREE.Vector3(-0.2, 0.36, 0.12);
+      const pHandPos = new THREE.Vector3(-0.24, 0.48, 0.2);
+      addLimbSegment(passengerArms, pShoulder, pElbow, 0.038, shirt);
+      addLimbSegment(passengerArms, pElbow, pHandPos, 0.034, shirt);
+      const pHand = new THREE.Mesh(new THREE.SphereGeometry(0.038, 12, 10), skin);
+      pHand.position.copy(pHandPos);
+      passengerArms.add(pHand);
+    } else {
+      const pElbow = new THREE.Vector3(0.165, 0.32, 0.11);
+      const pHandPos = new THREE.Vector3(0.145, 0.245, 0.23);
+      addLimbSegment(passengerArms, pShoulder, pElbow, 0.038, shirt);
+      addLimbSegment(passengerArms, pElbow, pHandPos, 0.034, shirt);
+      const pHand = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 8), skin);
+      pHand.position.copy(pHandPos);
+      passengerArms.add(pHand);
+    }
   }
+
+  g.add(portraitArms, driverArms, passengerArms);
+  g.userData.setRole = (role: 'portrait' | 'driver' | 'passenger') => {
+    portraitArms.visible = role === 'portrait';
+    driverArms.visible = role === 'driver';
+    passengerArms.visible = role === 'passenger';
+  };
 }
 
 function purpleEyes(g: THREE.Group, y: number): void {
