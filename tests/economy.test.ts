@@ -12,7 +12,7 @@ describe('economy', () => {
     expect(state.day).toBe(1);
     expect(state.countryId).toBe('nigeria');
     expect(state.campaign).toBe(43);
-    expect(campaignLabel(state.campaign)).toBe(`$43 / $${CAMPAIGN_GOAL.toLocaleString('en-US')}`);
+    expect(campaignLabel(state.campaign)).toBe(`$43 / $${CAMPAIGN_GOAL.toLocaleString('en-US')} SAMPLE`);
   });
 
   it('sells only what the 200L SUV tank and the purse can take', () => {

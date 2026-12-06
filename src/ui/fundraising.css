@@ -1,0 +1,275 @@
+/* Coin store, receipt, credits and the HUD wallet pill. Same slab language as the HUD: cream, ink borders, amber. */
+
+.fx-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom));
+  background: radial-gradient(ellipse at 50% 40%, rgba(20, 35, 59, 0.42), rgba(7, 14, 29, 0.72));
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  pointer-events: auto;
+}
+.fx-overlay.hidden { display: none; }
+.fx-overlay * { user-select: text; -webkit-user-select: text; }
+.fx-overlay button { user-select: none; -webkit-user-select: none; cursor: pointer; font: inherit; }
+/* Transform-only entrance so content is never left invisible if an animation stalls. */
+@keyframes fx-pop { from { transform: translateY(10px) scale(0.98); } to { transform: none; } }
+
+.fx-panel {
+  width: min(960px, 100%);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--ink, #14233b);
+  background: #fff8ec;
+  border: 4px solid var(--ink, #14233b);
+  border-radius: 22px;
+  box-shadow: 0 6px 0 var(--ink-2, #0a1526), 0 18px 40px rgba(7, 14, 29, 0.45);
+  animation: fx-pop 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.fx-panel.credits { width: min(720px, 100%); }
+
+.fx-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px 12px 22px;
+  background: linear-gradient(180deg, #fbbf24, #f59e0b);
+  border-bottom: 4px solid var(--ink, #14233b);
+}
+.fx-head.navy { background: linear-gradient(180deg, #1e3a5f, #14233b); color: #fff8ec; }
+.fx-head > div:first-child { flex: 1; min-width: 0; }
+.fx-head h2 { margin: 0; font-size: clamp(22px, 4.2vw, 34px); font-weight: 900; letter-spacing: 0.02em; line-height: 1; }
+.fx-head small { display: block; margin-top: 3px; font-weight: 700; font-size: 12px; opacity: 0.82; }
+.fx-wallet {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 16px 6px 8px;
+  background: #fff8ec;
+  border: 3px solid var(--ink, #14233b);
+  border-radius: 999px;
+  font-weight: 900;
+  font-size: 19px;
+  box-shadow: inset 0 2px 0 #fff;
+}
+.fx-wallet span { font-weight: 800; font-size: 15px; }
+.fx-close {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 3px solid var(--ink, #14233b);
+  background: #fff8ec;
+  color: var(--ink, #14233b);
+  font-weight: 900;
+  font-size: 16px;
+  box-shadow: 0 3px 0 var(--ink-2, #0a1526);
+}
+.fx-close:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink-2, #0a1526); }
+.fx-close.sm { width: 28px; height: 28px; font-size: 12px; border-width: 2px; box-shadow: none; align-self: flex-start; }
+
+.fx-body { overflow: auto; padding: 14px 18px 8px; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.fx-h3 { margin: 14px 0 8px; font-size: 17px; font-weight: 900; }
+.fx-fine { margin: 10px 0 6px; font-size: 11.5px; font-weight: 600; color: #475569; line-height: 1.45; }
+.fx-fine a, .fx-panel p a { color: #b45309; font-weight: 800; }
+
+.fx-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  border: 2px dashed #b45309;
+  border-radius: 12px;
+  background: #fff1d6;
+  font-size: 13px;
+  font-weight: 700;
+}
+.fx-banner.test { border-color: #7c3aed; background: #f3e8ff; }
+.fx-mini {
+  margin-left: auto;
+  padding: 5px 12px;
+  border: 2px solid var(--ink, #14233b);
+  border-radius: 999px;
+  background: #ede9fe;
+  font-weight: 900 !important;
+  font-size: 12px !important;
+}
+
+.cs-packs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; padding-top: 10px; }
+.cs-pack {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 18px 8px 12px;
+  background: linear-gradient(180deg, #ffffff, #fff8ec);
+  border: 3px solid var(--ink, #14233b);
+  border-radius: 16px;
+  box-shadow: 0 4px 0 var(--ink-2, #0a1526);
+  color: var(--ink, #14233b);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.cs-pack:hover { transform: translateY(-2px); box-shadow: 0 6px 0 var(--ink-2, #0a1526); }
+.cs-pack:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--ink-2, #0a1526); }
+.cs-pack.tagged { background: linear-gradient(180deg, #fffbeb, #fff1d6); }
+.cs-tag {
+  position: absolute;
+  top: -13px;
+  padding: 3px 12px;
+  border: 2px solid var(--ink, #14233b);
+  border-radius: 999px;
+  background: #7c3aed;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+.cs-pack-name { font-weight: 900; font-size: 16px; }
+.fx-stack { width: 78px; height: 56px; }
+.cs-pack-coins { font-weight: 900; font-size: 15px; color: #92400e; }
+.cs-price {
+  margin-top: 4px;
+  width: 100%;
+  max-width: 132px;
+  padding: 6px 0;
+  border: 3px solid var(--ink, #14233b);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #34d399, #16a34a);
+  color: #fff;
+  font-weight: 900;
+  font-size: 18px;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
+}
+
+.cs-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { padding: 6px 14px; border: 2px solid var(--ink, #14233b); border-radius: 999px; font-size: 13px; font-weight: 800; color: #fff; }
+.chip.purple { background: #7c3aed; }
+.chip.amber { background: #f59e0b; }
+.chip.green { background: #16a34a; }
+.chip.blue { background: #3b82f6; }
+
+.cs-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; margin-top: 10px; }
+.cs-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 2px solid #14233b33;
+  border-radius: 12px;
+  background: #fff;
+}
+.cs-swatch { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 3px solid var(--ink, #14233b); box-shadow: inset 0 -5px 0 rgba(0, 0, 0, 0.18), inset 0 4px 0 rgba(255, 255, 255, 0.3); }
+.cs-icon { flex: none; width: 30px; text-align: center; font-size: 22px; }
+.cs-item-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.cs-item-text b { font-size: 14px; }
+.cs-item-text small { font-size: 11.5px; font-weight: 600; color: #64748b; }
+.cs-buy {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 12px;
+  border: 2px solid var(--ink, #14233b);
+  border-radius: 999px;
+  background: #fde68a;
+  color: var(--ink, #14233b);
+  font-weight: 900;
+  font-size: 13px;
+}
+.cs-buy.owned { background: #e0f2fe; }
+.cs-buy.in-use { background: #dcfce7; cursor: default; }
+
+.fx-notice { margin: 12px 0 0; padding: 10px 14px; border-radius: 12px; border: 2px solid #14233b; background: #fff1d6; font-size: 13.5px; font-weight: 700; }
+.fx-notice.hidden, .fx-receipt.hidden { display: none; }
+.fx-notice.warn { background: #fee2e2; }
+.fx-notice.ok { background: #dcfce7; }
+
+.fx-receipt {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border: 3px solid #ec4899;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #fff, #fdf2f8);
+  box-shadow: 0 3px 0 #9d174d33;
+  animation: fx-pop 0.25s ease-out;
+}
+.rc-icons { display: flex; align-items: center; gap: 6px; flex: none; }
+.rc-text { flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.rc-title { font-size: 16px; font-weight: 900; }
+.rc-line { font-size: 15px; font-weight: 800; color: #9d174d; }
+.rc-text small { font-size: 12px; font-weight: 600; color: #475569; line-height: 1.4; }
+
+.fx-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 14px;
+  padding: 9px 14px 11px;
+  border-top: 2px solid #14233b22;
+  background: #fff1d6;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+.fx-foot a, .fx-link { color: var(--ink, #14233b); text-decoration: none; background: none; border: 0; padding: 0; font-weight: 800 !important; font-size: 12.5px !important; }
+.fx-foot a:hover, .fx-link:hover { text-decoration: underline; }
+
+/* Credits */
+.cr-lead { margin: 2px 0 6px; font-weight: 700; font-size: 14px; line-height: 1.45; }
+.cr-credit { margin: 4px 0 8px; padding: 8px 12px; border-radius: 10px; background: #fef3c7; border: 2px solid #f59e0b; font-size: 15px; }
+.cr-table { width: 100%; border-collapse: collapse; font-size: 13px; font-weight: 600; }
+.cr-table th { text-align: left; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #64748b; padding: 4px 6px; }
+.cr-table td { padding: 6px; border-top: 1px solid #14233b1a; }
+.lic { display: inline-block; padding: 1px 8px; border-radius: 999px; background: #e2e8f0; font-size: 11px; font-weight: 900; }
+.lic.by { background: #fde68a; }
+.cr-list { margin: 0; padding-left: 18px; font-size: 13px; font-weight: 600; line-height: 1.5; }
+.fx-panel.credits p { font-size: 13px; font-weight: 600; line-height: 1.5; }
+
+/* HUD wallet pill + SAMPLE tag */
+.pill-btn.coin-pill { background: linear-gradient(180deg, #fde68a, #facc15); color: #713f12; }
+.pill-btn.coin-pill .fx-coin { margin: -3px 0; }
+.title-extra { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.title-extra button, .title-extra a {
+  flex: 1 1 auto;
+  padding: 6px 10px;
+  border: 2px solid var(--ink, #14233b);
+  border-radius: 999px;
+  background: #fff8ec;
+  color: var(--ink, #14233b);
+  font: inherit;
+  font-weight: 800;
+  font-size: 12px;
+  text-align: center;
+  text-decoration: none;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.title-extra .coin { background: linear-gradient(180deg, #fde68a, #facc15); }
+.title-credit { margin: 6px 0 0; font-size: 10.5px; opacity: 0.82; font-weight: 700; }
+
+@media (max-width: 760px) {
+  .cs-packs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 8px; }
+  .fx-head { padding: 10px 10px 10px 14px; }
+  .fx-wallet { font-size: 15px; padding: 4px 10px 4px 6px; }
+  .fx-wallet span { display: none; }
+  .cs-price { font-size: 15px; }
+}
+@media (max-width: 420px) {
+  .cs-packs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-height: 520px) and (min-width: 700px) {
+  .fx-panel { border-radius: 16px; }
+  .fx-body { padding: 10px 14px 6px; }
+  .cs-pack { padding: 14px 6px 8px; }
+  .fx-stack { width: 64px; height: 44px; }
+}

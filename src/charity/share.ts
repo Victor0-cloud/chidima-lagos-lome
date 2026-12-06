@@ -16,8 +16,8 @@ export function shareCard(
   g.fillText(info.place, 60, 786);
   g.fillText(info.livery ? 'Charity livery · SAMPLE' : 'Orange wrap · SAMPLE', 60, 826);
   g.font = 'bold 32px sans-serif';
-  g.fillText(`Cancer $${info.cancer} / $${info.goalCancer}`, 60, 900);
-  g.fillText(`Autism $${info.autism} / $${info.goalAutism}`, 60, 948);
+  g.fillText(`Cancer $${info.cancer} / $${info.goalCancer} SAMPLE`, 60, 900);
+  g.fillText(`Autism $${info.autism} / $${info.goalAutism} SAMPLE`, 60, 948);
   g.font = '24px sans-serif';
   g.fillText('SAMPLE totals. Not a real donation. Saved on this device only.', 60, 1010);
   drawFace(g, info.chidima, 860, 760);

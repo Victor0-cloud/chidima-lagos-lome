@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "note": "Ride Chidima ad manifest. slots: led-billboard | building-banner | ml350-decal. cities: lagos, seme, cotonou, lome, ouagadougou, accra, abidjan, monrovia, conakry, bamako, banjul, dakar, or all. kind: paid | sample | house. durationSec is clamped to 6-8 s. Each LED board shows at most 10 creatives. Sample brands are fictional and carry a SAMPLE AD tag.",
+  "ads": [
+    { "id": "house-your-ad", "advertiser": "Ride Chidima", "image": "ads/house-your-ad.svg", "imageBySlot": { "building-banner": "ads/house-your-ad-tall.svg" }, "slots": ["led-billboard", "building-banner"], "cities": ["all"], "kind": "house", "priority": 90, "durationSec": 7 },
+    { "id": "house-lagos-leg", "advertiser": "Ride Chidima", "image": "ads/house-lagos.svg", "slots": ["led-billboard"], "cities": ["lagos", "seme"], "kind": "house", "priority": 95, "durationSec": 7 },
+    { "id": "house-accra", "advertiser": "Ride Chidima", "image": "ads/house-accra.svg", "slots": ["led-billboard"], "cities": ["accra"], "kind": "house", "priority": 95, "durationSec": 7 },
+    { "id": "house-dakar", "advertiser": "Ride Chidima", "image": "ads/house-dakar.svg", "slots": ["led-billboard"], "cities": ["dakar", "banjul"], "kind": "house", "priority": 95, "durationSec": 7 },
+    { "id": "house-we-design", "advertiser": "Ride Chidima", "image": "ads/house-we-design.svg", "imageBySlot": { "building-banner": "ads/house-we-design-tall.svg" }, "slots": ["led-billboard", "building-banner"], "cities": ["all"], "kind": "house", "priority": 96, "durationSec": 7 },
+    { "id": "house-impact", "advertiser": "Ride Chidima", "image": "ads/house-impact.svg", "slots": ["led-billboard"], "cities": ["all"], "kind": "house", "priority": 97, "durationSec": 7 },
+    { "id": "sample-sunbird-solar", "advertiser": "Sunbird Solar Lanterns (fictional SAMPLE)", "image": "ads/sample-sunbird-solar.svg", "imageBySlot": { "building-banner": "ads/sample-sunbird-solar-tall.svg" }, "slots": ["led-billboard", "building-banner"], "cities": ["all"], "kind": "sample", "priority": 60, "durationSec": 7, "start": "2026-12-01", "end": "2027-12-31" },
+    { "id": "sample-mama-zobo", "advertiser": "Mama Ngozi's Zobo (fictional SAMPLE)", "image": "ads/sample-mama-zobo.svg", "imageBySlot": { "building-banner": "ads/sample-mama-zobo-tall.svg" }, "slots": ["led-billboard", "building-banner"], "cities": ["lagos", "seme", "cotonou", "lome", "accra", "abidjan"], "kind": "sample", "priority": 61, "durationSec": 6, "start": "2026-12-01", "end": "2027-12-31" },
+    { "id": "sample-harmattan-cool", "advertiser": "Harmattan Cool Fans (fictional SAMPLE)", "image": "ads/sample-harmattan-cool.svg", "slots": ["led-billboard"], "cities": ["ouagadougou", "bamako", "banjul", "dakar", "accra", "lagos"], "kind": "sample", "priority": 62, "durationSec": 8, "start": "2026-12-01", "end": "2027-12-31" },
+    { "id": "house-decal", "advertiser": "Ride Chidima", "image": "ads/decal-ride-chidima.svg", "slots": ["ml350-decal"], "cities": ["all"], "kind": "house", "priority": 100 }
+  ]
+}

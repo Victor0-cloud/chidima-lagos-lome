@@ -398,7 +398,7 @@ export function buildAlbumCard(
       `<div style="font-size:11px;line-height:1.35">` +
       `<p style="margin:0 0 6px;padding:6px;border-radius:8px;background:#fef3c7;border:1.5px solid #d97706">` +
       `<b>1. Awareness Points (Gameplay):</b> ${progress.awarenessPoints} ✨ (🪙 ${progress.coins} coins · 👋 ${progress.waves} waves)<br/>` +
-      `<b>2. Game Goal Progress (SAMPLE Fictional $1M Target):</b> 🎗️ Cancer $${raised.cancer} · 🧩 Autism $${raised.autism} · Campaign $${state.campaign}<br/>` +
+      `<b>2. Game Goal Progress (SAMPLE Fictional $1M Target):</b> 🎗️ Cancer $${raised.cancer} SAMPLE · 🧩 Autism $${raised.autism} SAMPLE · Campaign $${state.campaign} SAMPLE<br/>` +
       `<b>3. Actual Real Donations:</b> $0 verified via game (strictly SAMPLE preview only)<br/>` +
       `<b>4. Inventory & Collectibles:</b> 🎁 Gifts ${inv.freeGifts} · 🍲 Food Vouchers ${inv.foodVouchers} · 🧰 Supplies ${inv.vehicleSupplies} · ❓ Mystery ${inv.mysteryRewards} · 🌅 Sunset Keepsake: ${inv.sunsetCollectible ? 'Yes ✓' : 'Not yet'}</p>` +
       `<b>🏅 Leaderboard</b> — Chidima Wins: <b>${lb.chidimaWins}</b> · Uju Wins: <b>${lb.ujuWins}</b> · Community Wins: <b>${lb.communityWins}</b>` +

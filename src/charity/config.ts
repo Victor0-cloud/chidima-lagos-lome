@@ -14,3 +14,9 @@ export function splitFee(usd: number): { cancer: number; autism: number } {
     autism: Math.round(usd * CHARITY_SPLIT.autism),
   };
 }
+
+/** Every cause/campaign dollar figure in the game is a preview: always render it through here so it says SAMPLE. */
+export function sampleUsd(amount: number): string {
+  const n = Math.max(0, Math.round(amount));
+  return `$${n.toLocaleString('en-US')} SAMPLE`;
+}

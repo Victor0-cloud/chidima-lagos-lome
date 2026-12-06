@@ -181,6 +181,15 @@ import {
   type Footprint,
 } from './world/roadside-towns';
 import { groundVehiclePose, routePose } from './world/route';
+import { buildAdWorld, decalArt, loadManifest, planBanners, planBoards, type AdWorld, type BannerSpot, type BoardSpot } from './ads';
+import { refreshDecal } from './vehicle/chidima';
+import { ROAD_COIN_REWARD, type StoreItem } from './store/catalog';
+import { isStoreTestMode, selectProvider } from './store/payments';
+import { Wallet } from './store/wallet';
+import { mountCoinStore } from './ui/coin-store';
+import { mountCredits, MUSIC_CREDIT_LINE } from './ui/credits';
+import { sampleUsd } from './charity/config';
+import { shopFrontAnchors } from './world/roadside-towns';
 import { createTraffic, updateTraffic, type TrafficCar } from './world/traffic';
 
 type Mode = 'title' | 'drive' | 'card' | 'cine' | 'ended';
@@ -324,6 +333,36 @@ export function startGame(root: HTMLElement): void {
   scene.add(chidima.group);
   wireSponsorMock();
 
+  // --- Coin store, credits, wallet ------------------------------------------------------------------
+  const wallet = new Wallet();
+  const storeTest = isStoreTestMode(location.search);
+  let overlayPaused = false;
+  const pauseForOverlay = () => {
+    if (mode === 'drive' && !paused) {
+      paused = true;
+      overlayPaused = true;
+    }
+  };
+  const resumeFromOverlay = () => {
+    if (overlayPaused && !coinStore.isOpen() && !credits.isOpen()) {
+      paused = false;
+      overlayPaused = false;
+    }
+  };
+  const credits = mountCredits(stage, { onOpen: pauseForOverlay, onClose: resumeFromOverlay });
+  const coinStore = mountCoinStore(stage, {
+    wallet,
+    provider: selectProvider(location.search),
+    testMode: storeTest,
+    canUse: (item) => canUseStoreItem(item),
+    use: (item) => useStoreItem(item),
+    onOpen: pauseForOverlay,
+    onClose: resumeFromOverlay,
+    openCredits: () => credits.open(),
+  });
+  chidima.setPaint(wallet.paintHex());
+  mountFundraisingHud();
+
   const controls = createControls(renderer.domElement);
   // 0. Trotro Driver Signature Bottom-Center One-Thumb Control Pad
   controls.attachTrotroPad(
@@ -405,6 +444,10 @@ export function startGame(root: HTMLElement): void {
   let cineKind: 'win' | 'scraped' | 'quiet' = 'win';
   const said = new Set<string>();
   let nightDressed = false;
+  let adWorld: AdWorld | null = null;
+  let qaCam: { x: number; y: number; z: number; tx: number; ty: number; tz: number; fov: number } | null = null;
+  let adBoardSpots: BoardSpot[] = [];
+  let adBannerSpots: BannerSpot[] = [];
   const raised = {
     cancer: save.raised?.cancer ?? SAMPLE_RAISED.cancer,
     autism: save.raised?.autism ?? SAMPLE_RAISED.autism,
@@ -549,6 +592,13 @@ export function startGame(root: HTMLElement): void {
     new ResizeObserver(() => resize()).observe(hud.view);
   }
   window.addEventListener('keydown', (event) => {
+    if (coinStore.isOpen() || credits.isOpen()) {
+      if (event.key === 'Escape') {
+        if (credits.isOpen()) credits.close();
+        else coinStore.close();
+      }
+      return;
+    }
     if (event.key === 'Escape' && hud.isPickerOpen()) {
       hud.closePadPicker();
       return;
@@ -577,6 +627,17 @@ export function startGame(root: HTMLElement): void {
   });
   buildRoadsideScenery();
   warmVoicesAtStart();
+  void loadManifest(import.meta.env.BASE_URL).then((manifest) => {
+    adWorld = buildAdWorld(scene, {
+      manifest,
+      boardSpots: adBoardSpots,
+      bannerSpots: adBannerSpots,
+      baseUrl: import.meta.env.BASE_URL,
+      lowRes: coarsePointer,
+    });
+    chidima.setDecal(decalArt(manifest, import.meta.env.BASE_URL, refreshDecal));
+    if (import.meta.env.DEV) console.info(`[ads] ${adWorld.boards} LED boards, ${adWorld.banners} banners, ${adWorld.drawCalls} draw calls`);
+  });
   startLoop(tick);
 
   const api = {
@@ -651,6 +712,24 @@ export function startGame(root: HTMLElement): void {
     captureShare,
     portraits,
     frame: shot,
+    /** QA: ad boards and what they show, impressions so far. */
+    ads: () => ({ boards: adWorld?.debug() ?? [], impressions: adWorld?.impressions.totals() ?? {}, drawCalls: adWorld?.drawCalls ?? 0 }),
+    get adSpots() {
+      return { boards: adBoardSpots, banners: adBannerSpots };
+    },
+    /** QA: park the camera at a world point looking at another (null = back to the chase camera). */
+    qaCamera(c: { x: number; y: number; z: number; tx: number; ty: number; tz: number; fov?: number } | null) {
+      qaCam = c ? { fov: 55, ...c } : null;
+    },
+    /** QA: world pose on the route (s = distance, lateral metres, height). */
+    routeXZ(s: number, lateral: number) {
+      const p = routePose(s, lateral, 0);
+      return { x: p.x, y: p.y, z: p.z, heading: p.heading };
+    },
+    openStore: () => coinStore.open(),
+    openCredits: () => credits.open(),
+    wallet,
+    coinStore,
   };
   (window as unknown as { __chidima?: typeof api }).__chidima = api;
   if (import.meta.env.DEV) {
@@ -1021,6 +1100,7 @@ export function startGame(root: HTMLElement): void {
       hemi.intensity = 0.85;
     }
     world.update(time);
+    adWorld?.update(time, sky.night, camera, dt);
     const carWorldPos = routePose(body.z, body.x, 0);
     const wavingNear = hasWavingPeopleNear(world.people, carWorldPos.x, carWorldPos.z);
     if (!shot && mode === 'drive' && !paused && !hud.isPickerOpen()) {
@@ -1034,6 +1114,7 @@ export function startGame(root: HTMLElement): void {
       if (gained.total > 0) {
         coinSound();
         festival.coins += gained.total;
+        wallet.earn(ROAD_COIN_REWARD * gained.total);
         festival.pinkCoins += gained.cancer;
         festival.blueCoins += gained.autism;
         if (gained.cancer > 0) raised.cancer += 12 * gained.cancer;
@@ -1911,12 +1992,74 @@ export function startGame(root: HTMLElement): void {
     }
   }
 
+  function canUseStoreItem(item: StoreItem): { ok: boolean; reason?: string } {
+    if (item.kind === 'fuel') {
+      if (mode === 'title') return { ok: false, reason: 'Start the trip first, then top up the tank.' };
+      if (state.fuel >= TANK_LITRES - 2) return { ok: false, reason: 'The tank is already full.' };
+    }
+    if (item.kind === 'boost' && mode !== 'drive') return { ok: false, reason: 'Nitro works while you are driving.' };
+    return { ok: true };
+  }
+
+  function useStoreItem(item: StoreItem): void {
+    if (item.kind === 'paint') {
+      chidima.setPaint(item.hex ?? null);
+      return;
+    }
+    if (item.kind === 'fuel') {
+      state.fuel = Math.min(TANK_LITRES, state.fuel + 60);
+      return;
+    }
+    if (item.kind === 'boost') {
+      // Same path as a roadside Nitro pickup, so Uju's cheer and the boost sound play as usual.
+      activateTurboBoost(boostState);
+      boostStartSound();
+      hud.setTurboVisual(true);
+      triggerUjuTurboJoy();
+    }
+  }
+
+  function mountFundraisingHud(): void {
+    const coinSvg = '<svg class="fx-coin" width="18" height="18" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="#facc15" stroke="#92400e" stroke-width="3"/><text x="20" y="26.5" text-anchor="middle" font-size="17" font-weight="900" fill="#92400e" font-family="system-ui,sans-serif">C</text></svg>';
+    const actions = root.querySelector('.top-actions');
+    if (actions) {
+      const pill = document.createElement('button');
+      pill.type = 'button';
+      pill.className = 'pill-btn coin-pill';
+      pill.id = 'btn-coins';
+      pill.setAttribute('aria-label', 'Open the coin store');
+      const paint = () => (pill.innerHTML = `${coinSvg}<span id="coin-balance">${wallet.data.balance.toLocaleString('en-US')}</span>`);
+      paint();
+      wallet.onChange(paint);
+      pill.addEventListener('click', () => coinStore.open());
+      actions.insertBefore(pill, actions.firstChild);
+    }
+    const title = root.querySelector('#title');
+    if (title) {
+      const extra = document.createElement('div');
+      extra.className = 'title-extra';
+      extra.innerHTML = `<button type="button" class="coin" id="btn-title-store">${coinSvg} Coin Store</button><button type="button" id="btn-title-credits">Credits &amp; About</button><a href="/advertise" target="_blank" rel="noopener">Advertise</a><a href="/impact" target="_blank" rel="noopener">Impact</a>`;
+      // Licence credits on the title card (the full list is under Credits & About).
+      const creditLine = [...title.querySelectorAll('p.lede')].find((el) => /Merc_TV/.test(el.textContent ?? ''));
+      if (creditLine) creditLine.textContent = `3D SUV based on W166 2011–2015 by Merc_TV (CC BY 4.0), badges removed. ${MUSIC_CREDIT_LINE} · Kaino (CC0).`;
+      title.append(extra);
+      extra.querySelector('#btn-title-store')?.addEventListener('click', () => coinStore.open());
+      extra.querySelector('#btn-title-credits')?.addEventListener('click', () => credits.open());
+    }
+  }
+
   function wireSponsorMock(): void {
     const panel = document.querySelector('#dev-panel') as HTMLElement;
     const nameInput = document.querySelector('#dev-name') as HTMLInputElement;
     const tierInput = document.querySelector('#dev-tier') as HTMLSelectElement;
     const note = document.querySelector('#dev-note') as HTMLElement;
-    document.querySelector('#btn-dev')?.addEventListener('click', () => panel.classList.toggle('hidden'));
+    const devBtn = document.querySelector('#btn-dev') as HTMLElement | null;
+    // The sponsor sticker mock is a developer tool: players never see it. Open the game with ?dev=1 to use it.
+    if (params.get('dev') !== '1') {
+      devBtn?.remove();
+      panel.classList.add('hidden');
+    }
+    devBtn?.addEventListener('click', () => panel.classList.toggle('hidden'));
     document.querySelector('#dev-pay')?.addEventListener('click', () => {
       const review = reviewName(nameInput.value);
       if (!review.ok) {
@@ -3173,7 +3316,7 @@ export function startGame(root: HTMLElement): void {
 
   function openDakarSummaryCard(): void {
     const names = trip.signatures.length ? trip.signatures.join(', ') : 'none yet';
-    const summary = `${formatDay(state.day)}, ${formatClock(state.minutes)} · Cash ${formatUsd(state.cash)} · Campaign ${formatUsd(state.campaign)} · SAMPLE Charity: Cancer ${formatUsd(raised.cancer)}, Autism ${formatUsd(raised.autism)} · Signatures (${trip.signatures.length}): ${names}`;
+    const summary = `${formatDay(state.day)}, ${formatClock(state.minutes)} · Cash ${formatUsd(state.cash)} · Campaign ${sampleUsd(state.campaign)} · SAMPLE Charity: Cancer ${formatUsd(raised.cancer)}, Autism ${formatUsd(raised.autism)} · Signatures (${trip.signatures.length}): ${names}`;
     mode = 'ended';
     modal = 'trip';
     body.speed = 0;
@@ -3328,7 +3471,7 @@ export function startGame(root: HTMLElement): void {
     persist();
 
     const names = trip.signatures.length ? trip.signatures.join(', ') : 'none yet';
-    const summary = `${formatDay(state.day)}, ${formatClock(state.minutes)} · Cash ${formatUsd(state.cash)} · Campaign ${formatUsd(state.campaign)} · SAMPLE Charity: Cancer ${formatUsd(raised.cancer)}, Autism ${formatUsd(raised.autism)} · Signatures (${trip.signatures.length}): ${names}`;
+    const summary = `${formatDay(state.day)}, ${formatClock(state.minutes)} · Cash ${formatUsd(state.cash)} · Campaign ${sampleUsd(state.campaign)} · SAMPLE Charity: Cancer ${formatUsd(raised.cancer)}, Autism ${formatUsd(raised.autism)} · Signatures (${trip.signatures.length}): ${names}`;
 
     victoryOverlay.start({
       slides: journeySlides,
@@ -3657,6 +3800,14 @@ export function startGame(root: HTMLElement): void {
   }
 
   function aimCamera(dt: number, night: number): void {
+    if (qaCam) {
+      // QA screenshots only (window.__chidima.qaCamera): a fixed camera, never used in normal play.
+      camera.fov = qaCam.fov;
+      camera.updateProjectionMatrix();
+      camera.position.set(qaCam.x, qaCam.y, qaCam.z);
+      camera.lookAt(qaCam.tx, qaCam.ty, qaCam.tz);
+      return;
+    }
     camera.fov = 68;
     const look = new THREE.Vector3(body.x, 1.0, body.z);
     const followRoad = (): void => {
@@ -3811,9 +3962,15 @@ export function startGame(root: HTMLElement): void {
       if (size >= 1.6) solid.add(f);
     }
     const coastal = (z: number, dx: number) => coastalDepthAt(z, dx) !== null;
+    shopFrontAnchors.length = 0;
     const towns = buildRoadsideTowns(scene, { grid: big, coastal });
     // Grass must also avoid the new buildings.
     for (const f of towns.placed) solid.add(f);
+    // LED billboards: placed now (so grass and later scenery avoid them); their ads attach once ads.json loads.
+    const boardFootprints: Footprint[] = [];
+    adBoardSpots = planBoards(big, coastal, boardFootprints);
+    for (const f of boardFootprints) solid.add(f);
+    adBannerSpots = planBanners(shopFrontAnchors);
     const tufts = buildGroundCover(scene, {
       z0: 720,
       z1: ROAD_END_Z - 40,
@@ -3823,7 +3980,7 @@ export function startGame(root: HTMLElement): void {
     });
     if (import.meta.env.DEV) {
       console.info(
-        `[visual-upgrade] ${towns.buildings} roadside buildings in ${towns.drawCalls} meshes, ${tufts} grass tufts, ${Math.round(performance.now() - t0)} ms`,
+        `[visual-upgrade] ${towns.buildings} roadside buildings in ${towns.drawCalls} meshes, ${tufts} grass tufts, ${adBoardSpots.length} LED boards, ${adBannerSpots.length} banners, ${Math.round(performance.now() - t0)} ms`,
       );
     }
   }

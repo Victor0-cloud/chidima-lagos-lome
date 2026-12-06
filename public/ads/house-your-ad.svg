@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="512" viewBox="0 0 1024 512"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14233b"/><stop offset="1" stop-color="#0a1526"/></linearGradient>
+<linearGradient id="amb" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffb020"/><stop offset="1" stop-color="#ff6a13"/></linearGradient></defs>
+<rect width="1024" height="512" fill="url(#bg)"/>
+<path d="M0 420 L1024 340 L1024 512 L0 512Z" fill="#ff4d12" opacity="0.16"/>
+<path d="M0 455 L1024 395 L1024 420 L0 480Z" fill="#facc15" opacity="0.35"/>
+<rect x="14" y="14" width="996" height="484" rx="26" fill="none" stroke="#f59e0b" stroke-width="6"/>
+<text x="70" y="120" font-family="'Avenir Next','Segoe UI','Helvetica Neue',Arial,sans-serif" font-weight="800" font-size="34" fill="#fde68a" letter-spacing="6">RIDE CHIDIMA · LAGOS → DAKAR</text>
+<text x="66" y="250" font-family="'Avenir Next','Segoe UI','Helvetica Neue',Arial,sans-serif" font-weight="900" font-size="128" fill="url(#amb)" textLength="560" lengthAdjust="spacingAndGlyphs">YOUR AD</text>
+<text x="70" y="342" font-family="'Avenir Next','Segoe UI','Helvetica Neue',Arial,sans-serif" font-weight="900" font-size="78" fill="#fff8ec">HERE</text>
+<rect x="66" y="388" width="560" height="64" rx="32" fill="#fff8ec"/>
+<text x="346" y="432" text-anchor="middle" font-family="'Avenir Next','Segoe UI','Helvetica Neue',Arial,sans-serif" font-weight="900" font-size="34" fill="#14233b" textLength="480" lengthAdjust="spacingAndGlyphs">ridechidima.fun/advertise</text>
+<g transform="translate(820 150) scale(1.7)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M0 52 C-30 14 -12 -14 0 -2 C12 -14 30 14 0 52" stroke="#f472b6" stroke-width="12"/>
+  <path d="M-14 30 L-26 62 M14 30 L26 62" stroke="#f472b6" stroke-width="12"/>
+  <path d="M0 52 C-30 14 -12 -14 0 -2 C12 -14 30 14 0 52" stroke="#fde68a" stroke-width="3"/></g><g transform="translate(830 330) scale(1.5)" fill="none" stroke="#38bdf8" stroke-width="11" stroke-linecap="round">
+  <path d="M0 0 C-14 -22 -46 -22 -46 0 C-46 22 -14 22 0 0 C14 -22 46 -22 46 0 C46 22 14 22 0 0Z"/></g>
+<text x="830" y="430" text-anchor="middle" font-family="'Avenir Next','Segoe UI','Helvetica Neue',Arial,sans-serif" font-weight="800" font-size="24" fill="#fde68a">Ads help fund cancer</text>
+<text x="830" y="460" text-anchor="middle" font-family="'Avenir Next','Segoe UI','Helvetica Neue',Arial,sans-serif" font-weight="800" font-size="24" fill="#fde68a">&amp; autism support (planned)</text></svg>

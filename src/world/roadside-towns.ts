@@ -351,6 +351,25 @@ class Batch {
   }
 }
 
+/** A plain shop-house front (no balconies, 3+ floors) where a building banner can hang. World pose of the lot base. */
+export interface ShopFrontAnchor {
+  /** Route distance of the building centre. */
+  z: number;
+  side: -1 | 1;
+  /** Lateral distance from road centre to the front face. */
+  front: number;
+  width: number;
+  height: number;
+  x: number;
+  y: number;
+  /** World Z of the lot base. */
+  zw: number;
+  heading: number;
+}
+
+/** Filled by buildRoadsideTowns. */
+export const shopFrontAnchors: ShopFrontAnchor[] = [];
+
 /** Local frame for one building: origin on the ground at the building's road-facing centre line. */
 interface Lot {
   z: number;
@@ -423,7 +442,12 @@ function addShopHouse(batch: Batch, lot: Lot, shops: string[], palette: number):
     t.dispose();
   }
   // Balconies with railings on upper floors
-  if (r() < 0.55) {
+  const balcony = r() < 0.55;
+  // Plain 3+ storey fronts (no balconies) can carry a building banner ad slot (see ads/led-billboards.ts).
+  if (!balcony && floors >= 3) {
+    shopFrontAnchors.push({ z: lot.z, side: lot.side, front: lot.front, width: lot.width, height: h, x: base.x, y: base.y, zw: base.z, heading: base.heading });
+  }
+  if (balcony) {
     const rail = plain([0xf8fafc, 0x0f766e, 0x7c2d12][Math.floor(r() * 3)], 0.5);
     for (let f = 1; f < floors; f++) {
       boxPart(batch, lot, base, plain(0xcbd5e1, 0.8), -1.1, f * 3.3 + 0.5, 0, 1.1, 0.18, lot.width * 0.82);
