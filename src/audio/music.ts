@@ -176,14 +176,61 @@ function onTrackEnded(url: string): void {
   playActiveTrack(true);
 }
 
+/** Some browsers (older Safari/iOS, a few embedded webviews) cannot decode Ogg Vorbis; every .ogg ships with an .mp3 twin. */
+let oggOk: boolean | null = null;
+function canPlayOgg(): boolean {
+  if (oggOk === null) {
+    try {
+      oggOk = new Audio().canPlayType('audio/ogg; codecs="vorbis"') !== '';
+    } catch {
+      oggOk = true;
+    }
+  }
+  return oggOk;
+}
+
+export function playableUrl(url: string): string {
+  return url.endsWith('.ogg') && !canPlayOgg() ? url.replace(/\.ogg$/, '.mp3') : url;
+}
+
+/** If the browser blocked playback (autoplay policy), try again on the very next tap, key press or click. */
+let gestureRetryArmed = false;
+function armGestureRetry(): void {
+  if (gestureRetryArmed || typeof window === 'undefined') return;
+  gestureRetryArmed = true;
+  const events = ['pointerdown', 'touchend', 'keydown', 'click'];
+  const retry = () => {
+    for (const ev of events) window.removeEventListener(ev, retry, true);
+    gestureRetryArmed = false;
+    if (started && !muted) playActiveTrack();
+  };
+  for (const ev of events) window.addEventListener(ev, retry, true);
+}
+
+let loadFailures = 0;
+
 function getOrCreateAudio(url: string): HTMLAudioElement {
   const existing = audioCache.get(url);
   if (existing) return existing;
-  const el = new Audio(url);
+  const el = new Audio(playableUrl(url));
   el.loop = false;
   el.preload = 'auto';
   el.volume = 0;
   el.addEventListener('ended', () => onTrackEnded(url));
+  el.addEventListener('playing', () => {
+    loadFailures = 0;
+  });
+  // A file that fails to load or decode must not leave the game silent: skip to the next song in the playlist.
+  el.addEventListener('error', () => {
+    if (!started || url !== activeTrackDef().url) return;
+    const list = playlistForRegion(activeRegion);
+    if (activeRegion === 'cote' && coteBeachTrack) return;
+    if (list.length < 2 || (loadFailures += 1) > list.length) return;
+    audioCache.delete(url);
+    playlistIdx = (playlistIdx + 1) % list.length;
+    playsOfCurrent = 0;
+    playActiveTrack(true);
+  });
   audioCache.set(url, el);
   return el;
 }
@@ -221,7 +268,9 @@ function playActiveTrack(fromStart = false): void {
   if (!started || muted) return;
   const el = getOrCreateAudio(activeTrackDef().url);
   if (fromStart || el.ended) el.currentTime = 0;
-  el.play().catch(() => {});
+  el.play().catch((err: unknown) => {
+    if ((err as { name?: string } | null)?.name === 'NotAllowedError') armGestureRetry();
+  });
   ensureFadeLoop();
 }
 

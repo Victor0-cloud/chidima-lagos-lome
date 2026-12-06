@@ -28,3 +28,7 @@ On the open highway the game now plays a rotating playlist, the way Ride Danfo d
 CC BY tracks need the credit line "Music: Alex Morgan (CC BY)" in the game's credits or store listing.
 
 Traffic buses and cars are ports of Ride Danfo's `play.html` vehicle models (already in `src/world/traffic.ts`); no new third-party art.
+
+## MP3 twins (fix/audio)
+
+Every `.ogg` above also ships as an `.mp3` of the same name (ffmpeg libmp3lame, 128 kbps, same licences/credits). The game uses the `.mp3` only when the browser cannot decode Ogg Vorbis.
