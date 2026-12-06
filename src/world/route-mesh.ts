@@ -108,6 +108,10 @@ export function buildRouteWorld(scene: THREE.Scene, people: Person[] = []): void
     roughness: 0.84,
     side: THREE.DoubleSide,
   });
+  // Auto weather: wet sheen + puddle glints in rain; terrain darkens slightly when soaked.
+  asphalt.userData.wetSurface = 'road';
+  terrainMat.userData.wetSurface = 'ground';
+  dirt.userData.wetSurface = 'ground';
 
   // Segment 1: Badagry highway & Creek Bridge (696 .. NIGHT_Z+2), overlapping Lagos city road seamlessly
   ribbon(scene, 696, NIGHT_Z + 4, 3, ROAD_HALF + 3.2, dirt, 0.008);

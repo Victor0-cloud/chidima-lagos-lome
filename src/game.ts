@@ -181,6 +181,24 @@ import {
 } from './world/roadside-towns';
 import { groundVehiclePose, routePose } from './world/route';
 import { createTraffic, updateTraffic, type TrafficCar } from './world/traffic';
+import {
+  WEATHER_KINDS,
+  WEATHER_LABEL,
+  advanceWeather,
+  applyWeatherToSky,
+  blendT,
+  createWeather,
+  currentLook,
+  gripFor,
+  newSeed,
+  regionForCountry,
+  type WeatherKind,
+  type WeatherLook,
+  type WeatherSave,
+} from './weather/weather';
+import { createWeatherFx } from './weather/weather-fx';
+import { thunderSound, updateRainAmbience } from './audio/weather-audio';
+import { mountWeatherHud } from './ui/weather-hud';
 
 type Mode = 'title' | 'drive' | 'card' | 'cine' | 'ended';
 type Modal =
@@ -291,6 +309,40 @@ export function startGame(root: HTMLElement): void {
   }
   scene.add(chidima.group);
   wireSponsorMock();
+
+  // ---------- Auto weather ----------
+  const devMode = params.get('dev') === '1';
+  let weatherAuto = save.weatherAuto ?? true;
+  let weather: WeatherSave = createWeather(newSeed());
+  let devWeather: WeatherKind | null = null;
+  let weatherLook: WeatherLook = currentLook(weather);
+  let weatherGrip = 1;
+  let lightningFlash = 0;
+  let lightningAge = 99;
+  let nextStrikeIn = 5;
+  const pendingThunder: { at: number; distance: number }[] = [];
+  const weatherFx = createWeatherFx(scene, hud.view, coarsePointer);
+  const weatherHud = mountWeatherHud(root, {
+    dev: devMode,
+    onDevOverride: (kind) => {
+      devWeather = kind;
+    },
+  });
+  if (devMode) {
+    const q = params.get('weather') as WeatherKind | null;
+    if (q && WEATHER_KINDS.includes(q)) {
+      devWeather = q;
+      snapWeather(q);
+    }
+  }
+  /** Dev/QA: jump straight to a weather state with no blend (rain also soaks the road at once). */
+  function snapWeather(kind: WeatherKind): void {
+    weather.from = kind;
+    weather.to = kind;
+    weather.elapsed = weather.blendLen;
+    weather.wet = kind === 'rain' || kind === 'storm' ? 1 : 0;
+    weatherLook = currentLook(weather);
+  }
 
   const controls = createControls(renderer.domElement);
   // 0. Trotro Driver Signature Bottom-Center One-Thumb Control Pad
@@ -542,6 +594,7 @@ export function startGame(root: HTMLElement): void {
     if (event.key === 'p' || event.key === 'P' || event.key === 'Escape') togglePause();
   });
   buildRoadsideScenery();
+  weatherFx.collectSurfaces();
   startLoop(tick);
 
   const api = {
@@ -616,6 +669,21 @@ export function startGame(root: HTMLElement): void {
     captureShare,
     portraits,
     frame: shot,
+    get weather() {
+      return { ...weather, auto: weatherAuto, override: devWeather, look: { ...weatherLook }, grip: weatherGrip };
+    },
+    /** Dev/QA: force a weather state (null = automatic). `instant` skips the 20–40 s blend. */
+    setWeather(kind: WeatherKind | null, instant = false) {
+      devWeather = kind;
+      if (kind && instant) snapWeather(kind);
+    },
+    setWeatherAuto(on: boolean) {
+      weatherAuto = on;
+    },
+    strikeLightning() {
+      lightningAge = 0;
+      pendingThunder.push({ at: time + 0.5, distance: 0.2 });
+    },
   };
   (window as unknown as { __chidima?: typeof api }).__chidima = api;
   if (import.meta.env.DEV) {
@@ -744,6 +812,8 @@ export function startGame(root: HTMLElement): void {
       said.clear();
       passed.clear();
       state.countryId = legAt(startAt);
+      weather = createWeather(newSeed());
+      weatherLook = currentLook(weather);
       activeTrigger = null;
       activeStation = null;
       fan = null;
@@ -902,6 +972,7 @@ export function startGame(root: HTMLElement): void {
       (modal === 'bassam' || (modal === 'photo' && photoSession?.returnTarget === 'bassam')) &&
       !!beachState?.sunsetEnabled;
     const sky = skyAt(semeNight ? 22 * 60 : bassamSunset ? 17.85 * 60 : state.minutes);
+    tickWeather(dt);
 
     if (!shot && mode === 'drive' && !paused && !hud.isPickerOpen()) {
       if (reel) driveReel();
@@ -956,7 +1027,7 @@ export function startGame(root: HTMLElement): void {
     chidima.setRoll(body.speed, dt);
     chidima.updateWave(dt);
     chidima.setLamps(sky.night, (input.throttle < -0.2 || input.reverseHeld) && mode === 'drive');
-    paintSky(sky, dt);
+    paintSky(applyWeatherToSky(sky, weatherLook), dt);
     if (scripted && celebrated) {
       sun.intensity = 1.25;
       hemi.intensity = 0.85;
@@ -1031,7 +1102,66 @@ export function startGame(root: HTMLElement): void {
       hud.drawCircleOverlay(controls.circleOverlay(), compass);
       tickFan();
     }
+    weatherFx.update({
+      look: weatherLook,
+      wet: weather.wet,
+      camera,
+      time,
+      dt,
+      night: sky.night,
+      pixelRatio,
+      maxPixelRatio,
+      flash: lightningFlash,
+    });
     renderer.render(scene, camera);
+  }
+
+  function tickWeather(dt: number): void {
+    const driving = !shot && mode === 'drive' && !paused && !hud.isPickerOpen();
+    const forced: WeatherKind | null = devWeather ?? (weatherAuto ? null : 'clear');
+    const before = weather.to;
+    // The automatic clock only runs while actually driving, so a Continue resumes the same sky.
+    const step = advanceWeather(weather, driving || forced ? dt : 0, regionForCountry(legAt(body.z)), forced);
+    weatherLook = currentLook(weather);
+    weatherGrip = gripFor(weatherLook, weather.wet);
+    const dominant = blendT(weather) >= 0.5 ? weather.to : weather.from;
+    weatherHud.setWeather(dominant);
+    if (step.changed && weather.to !== before && driving) {
+      const l = WEATHER_LABEL[weather.to];
+      hud.pilotNotice(`${l.icon} ${l.toast}`, 2800);
+    }
+    if (devMode) {
+      weatherHud.setDevInfo(
+        `${weather.from}→${weather.to} ${Math.round(blendT(weather) * 100)}% · seg ${weather.index} ${Math.round(weather.elapsed)}/${weather.segLen}s · wet ${weather.wet.toFixed(2)} · grip ${weatherGrip.toFixed(2)} · drops ${weatherFx.drawnDrops()}`,
+      );
+    }
+
+    // Lightning: random strikes while a storm is (mostly) in; thunder follows by distance.
+    // Clamp so even a slow (low-fps) frame still shows the flash.
+    lightningAge += Math.min(dt, 0.05);
+    if (weatherLook.lightning > 0.55 && !paused) {
+      nextStrikeIn -= dt;
+      if (nextStrikeIn <= 0) {
+        nextStrikeIn = 5 + Math.random() * 11;
+        lightningAge = 0;
+        const distance = Math.random();
+        pendingThunder.push({ at: time + 0.4 + distance * 2.6, distance });
+      }
+    } else if (nextStrikeIn < 3) {
+      nextStrikeIn = 3 + Math.random() * 4;
+    }
+    // Double-flicker envelope (~0.45 s)
+    const a = lightningAge;
+    lightningFlash =
+      a < 0.08 ? 1 : a < 0.16 ? 0.25 : a < 0.24 ? 0.75 : a < 0.6 ? Math.max(0, 0.75 * (1 - (a - 0.24) / 0.36)) : 0;
+    for (let i = pendingThunder.length - 1; i >= 0; i--) {
+      if (time >= pendingThunder[i].at) {
+        thunderSound(pendingThunder[i].distance);
+        pendingThunder.splice(i, 1);
+      }
+    }
+    // No ambience on the title screen (the AudioContext only starts after the Start tap).
+    updateRainAmbience(mode === 'title' ? 0 : weatherLook.rain, paused || mode !== 'drive', dt);
   }
 
   function stepThreePointTurn(dt: number): void {
@@ -1213,6 +1343,7 @@ export function startGame(root: HTMLElement): void {
       clockSec: time,
       roadAlign: !preview,
       releaseStop: !preview && !autoDriveOn && hopY <= 0.02 && (driveMode === 'release-stop' || driveMode === 'hold'),
+      grip: preview ? 1 : weatherGrip,
     };
     // Sub-step at high speed so the faster ML350 (and Nitro Boost) never skips through a car or wall in one frame.
     const subSteps = Math.max(1, Math.min(6, Math.ceil((Math.abs(body.speed) * dt) / MAX_STEP_DISTANCE)));
@@ -3493,6 +3624,12 @@ export function startGame(root: HTMLElement): void {
       hud.hideCard();
       return;
     }
+    if (id === 'weather-auto') {
+      weatherAuto = !weatherAuto;
+      persist();
+      showPauseCard();
+      return;
+    }
     if (id === 'replay' || id === 'restart-card') restartTrip();
   }
 
@@ -3524,12 +3661,22 @@ export function startGame(root: HTMLElement): void {
     if (mode !== 'drive' || modal !== null) return;
     paused = true;
     persist();
+    showPauseCard();
+  }
+
+  function showPauseCard(): void {
     showTrip({
       kicker: `${countryById(state.countryId).name} · Paused`,
       title: 'Paused',
       body: `Active driver: ${profileOf(state.crew.driverId).fullName}. Destination: Dakar (${Math.max(0, Math.round((DAKAR_Z - body.z) / 1000 * 10) / 10)} km remaining in game scale).`,
       choices: [
         { id: 'resume', label: 'Resume', tone: 'go' },
+        {
+          id: 'weather-auto',
+          label: `🌦️ Auto weather: ${weatherAuto ? 'ON' : 'OFF'}`,
+          hint: weatherAuto ? 'Rain, storms and Harmattan haze change with the region' : 'Always sunny',
+          tone: 'alt',
+        },
         { id: 'restart-card', label: 'Restart in Lagos', tone: 'alt' },
       ],
     });
@@ -3602,12 +3749,18 @@ export function startGame(root: HTMLElement): void {
     hemi.intensity = sky.night > 0.8 ? 0.22 : 0.5 + (1 - sky.night) * 0.48;
     sun.color.setHex(sky.sun);
     // Ride Danfo lights its streets with a strong 2.3 key sun; daytime here now peaks at ~2.1 (was 1.58).
-    sun.intensity = sky.night > 0.8 ? 0.1 : 0.45 + (1 - sky.night) * 1.65;
+    sun.intensity = (sky.night > 0.8 ? 0.1 : 0.45 + (1 - sky.night) * 1.65) * weatherLook.sunMul;
+    hemi.intensity = hemi.intensity * (0.86 + 0.14 * weatherLook.sunMul) + lightningFlash * 1.4;
     const ahead = 14;
     const pose = routePose(body.z, body.x, 0);
     sun.position.set(pose.x + 22, pose.y + sky.sunHeight + 28, pose.z + ahead);
     sun.target.position.set(pose.x, pose.y, pose.z + 6);
-    skyRig.update(sky, pose.x, pose.y, pose.z, time, dt);
+    skyRig.update(sky, pose.x, pose.y, pose.z, time, dt, {
+      cloud: weatherLook.cloud,
+      storm: weatherLook.storm,
+      dust: weatherLook.dust,
+      flash: lightningFlash,
+    });
   }
 
   function isWindyStretch(z: number): boolean {
@@ -3946,6 +4099,7 @@ export function startGame(root: HTMLElement): void {
         },
       },
       raised: { ...raised },
+      weatherAuto,
       snapshot:
         debugWarpSession || phase === 'title'
           ? preservedSnapshot
@@ -3966,6 +4120,7 @@ export function startGame(root: HTMLElement): void {
               cashAtStart: run?.cashAtStart ?? state.cash,
               runMinutes: run?.minutes ?? state.minutes,
               runStatus: run?.status ?? mode,
+              weather: { ...weather },
             },
     };
     const ok = writeSave(data);
@@ -3973,6 +4128,7 @@ export function startGame(root: HTMLElement): void {
     save.driveMode = driveMode;
     save.festival = data.festival;
     save.raised = data.raised;
+    save.weatherAuto = weatherAuto;
     save.snapshot = data.snapshot;
     return ok;
   }
@@ -3988,6 +4144,8 @@ export function startGame(root: HTMLElement): void {
       crew: snapshot.state.crew ?? freshCrew(),
     };
     body = { x: snapshot.pose.x, z: snapshot.pose.z, heading: snapshot.pose.heading, speed: 0 };
+    weather = snapshot.weather ? { ...snapshot.weather } : createWeather(newSeed(), regionForCountry(legAt(body.z)));
+    weatherLook = currentLook(weather);
     if (body.z >= SEME_Z) {
       passed.add('seme');
       world.setBarrierOpen(true);

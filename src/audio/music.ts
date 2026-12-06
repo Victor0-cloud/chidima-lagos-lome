@@ -330,6 +330,10 @@ export function setMusicDuck(isDucked: boolean): void {
   if (started) ensureFadeLoop();
 }
 
+export function isMusicMuted(): boolean {
+  return muted;
+}
+
 export function setMusicMuted(isMuted: boolean): void {
   muted = isMuted;
   if (started) {
