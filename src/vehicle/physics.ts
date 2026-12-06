@@ -36,13 +36,19 @@ export interface DriveStep {
   impact: boolean;
 }
 
-const ACCEL = 10.5;
+/** Player SUV acceleration (m/s²). Was 10.5 before the Dec 2026 speed-up (+33%). */
+const ACCEL = 14;
 const BRAKE = 20;
 const REVERSE_ACCEL = 6;
 const DRAG = 0.42;
 const RELEASE_DECEL = 8.8;
 const REVERSE_MAX = 7;
 const RADIUS = 1.25;
+
+/** Player ML350 on-road top speed (m/s). Was 29 m/s (104 km/h); now 38 m/s (137 km/h), +31%. */
+export const PLAYER_TOP_SPEED = 38;
+/** Longest distance one physics sub-step may travel, so fast/boosted driving can't tunnel through traffic. */
+export const MAX_STEP_DISTANCE = 0.9;
 
 function wrapYaw(a: number): number {
   let d = a % (Math.PI * 2);

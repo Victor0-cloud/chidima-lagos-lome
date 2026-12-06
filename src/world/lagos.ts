@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { earthTexture, facadeTexture, nightRoadTexture, roadTexture, wallColor } from '../render/facades';
 import { makeCustomsOfficer, makePerson, type Person, wavePeople } from './people';
+import { batchStaticMeshes } from '../render/static-batch';
 import { buildRouteWorld } from './route-mesh';
+import { collectFootprints, routeSceneryFootprints } from './roadside-towns';
 import {
   CITY_END_Z,
   CROSS_HALF_WIDTH,
@@ -128,7 +130,13 @@ export function buildLagos(scene: THREE.Scene): LagosWorld {
 
   buildCompound(scene, colliders, people);
   buildBlocks(scene, colliders, people);
+  const beforeRoute = new Set(scene.children);
   buildRouteWorld(scene, people);
+  // Merge the thousands of static roadside meshes the route builder just added (one draw call per material per stretch).
+  const routeObjects = scene.children.filter((o) => !beforeRoute.has(o));
+  // Remember where the route scenery stands before merging, so later roadside towns & grass can avoid it.
+  collectFootprints(routeObjects, { minSize: 0.3, maxSize: 120 }, routeSceneryFootprints);
+  batchStaticMeshes(scene, routeObjects);
   buildHighway(scene);
   const pump = buildFuel(scene, colliders);
   const border = buildBorder(scene, colliders, people);

@@ -140,7 +140,7 @@ import {
   saveVictoryGroupPhoto,
 } from './victory/victory-sequence';
 import { createControls } from './vehicle/controls';
-import { CAR_RADIUS, stepDrive, type Body } from './vehicle/physics';
+import { CAR_RADIUS, MAX_STEP_DISTANCE, PLAYER_TOP_SPEED, stepDrive, type Body } from './vehicle/physics';
 import {
   BOOST_DURATION_SEC,
   activateTurboBoost,
@@ -169,6 +169,16 @@ import {
   ROAD_END_Z,
   ROAD_HALF,
 } from './world/roads';
+import { BRIDGE } from './world/roads';
+import { coastalDepthAt } from './world/route-mesh';
+import { buildGroundCover } from './world/ground-cover';
+import {
+  buildRoadsideTowns,
+  collectFootprints,
+  FootprintGrid,
+  routeSceneryFootprints,
+  type Footprint,
+} from './world/roadside-towns';
 import { groundVehiclePose, routePose } from './world/route';
 import { createTraffic, updateTraffic, type TrafficCar } from './world/traffic';
 
@@ -232,7 +242,11 @@ export function startGame(root: HTMLElement): void {
     powerPreference: 'high-performance',
     preserveDrawingBuffer: true,
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+  // Ride Danfo renders at up to 2x device pixels. Phones start at 1.5x; an FPS governor (see tick) trims it if needed.
+  const coarsePointer = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+  const maxPixelRatio = Math.min(window.devicePixelRatio || 1, coarsePointer ? 1.5 : 2);
+  let pixelRatio = maxPixelRatio;
+  renderer.setPixelRatio(pixelRatio);
   renderer.setSize(hud.view.clientWidth || 1280, hud.view.clientHeight || 800, false);
   renderer.domElement.style.width = '100%';
   renderer.domElement.style.height = '100%';
@@ -527,6 +541,7 @@ export function startGame(root: HTMLElement): void {
     }
     if (event.key === 'p' || event.key === 'P' || event.key === 'Escape') togglePause();
   });
+  buildRoadsideScenery();
   startLoop(tick);
 
   const api = {
@@ -603,6 +618,9 @@ export function startGame(root: HTMLElement): void {
     frame: shot,
   };
   (window as unknown as { __chidima?: typeof api }).__chidima = api;
+  if (import.meta.env.DEV) {
+    (window as unknown as { __chidimaDebug?: unknown }).__chidimaDebug = { renderer, scene, camera };
+  }
 
   function triggerHop(): void {
     if (hopY <= 0.02) {
@@ -791,7 +809,35 @@ export function startGame(root: HTMLElement): void {
     speakVoice('Uju', ujuLine, { who: 'uju' });
   }
 
+  // Adaptive resolution: if the frame rate stays under ~40 fps for 2 s, drop pixel ratio a step (floor 1x);
+  // if it stays above ~57 fps for 6 s, step back up toward the cap.
+  let govTime = 0;
+  let govFrames = 0;
+  let govSlow = 0;
+  let govFast = 0;
+  function governResolution(dt: number): void {
+    govTime += dt;
+    govFrames += 1;
+    if (govTime < 1) return;
+    const fps = govFrames / govTime;
+    govTime = 0;
+    govFrames = 0;
+    govSlow = fps < 40 ? govSlow + 1 : 0;
+    govFast = fps > 57 ? govFast + 1 : 0;
+    let next = pixelRatio;
+    if (govSlow >= 2 && pixelRatio > 1) next = Math.max(1, pixelRatio - 0.25);
+    else if (govFast >= 6 && pixelRatio < maxPixelRatio) next = Math.min(maxPixelRatio, pixelRatio + 0.25);
+    if (next !== pixelRatio) {
+      pixelRatio = next;
+      govSlow = 0;
+      govFast = 0;
+      renderer.setPixelRatio(pixelRatio);
+      resize();
+    }
+  }
+
   function tick(dt: number): void {
+    governResolution(dt);
     time += dt;
     fuelSnooze = Math.max(0, fuelSnooze - dt);
     impactCooldown = Math.max(0, impactCooldown - dt);
@@ -926,13 +972,13 @@ export function startGame(root: HTMLElement): void {
         boostStartSound();
         hud.setTurboVisual(true);
         if (input.throttle >= 0 && !input.reverseHeld && Math.cos(body.heading) >= 0) {
-          body.speed = Math.min(29 * 1.48, Math.max(body.speed + 5.5, 18));
+          body.speed = Math.min(PLAYER_TOP_SPEED * 1.48, Math.max(body.speed + 5.5, 18));
         }
         triggerUjuTurboJoy();
       }
     }
     const anyTurboActive = !shot && mode === 'drive' && !paused && !hud.isPickerOpen() && (boostState.active || turboOn);
-    setExhaustRumble(anyTurboActive, Math.abs(body.speed) / 36);
+    setExhaustRumble(anyTurboActive, Math.abs(body.speed) / 46);
     const boostTarget = anyTurboActive ? 1 : 0;
     boostVisualPower += (boostTarget - boostVisualPower) * Math.min(1, 8 * dt);
     chidima.setBoostVisual(boostTarget > 0 ? Math.max(0.35, boostVisualPower) : 0, time);
@@ -1132,7 +1178,7 @@ export function startGame(root: HTMLElement): void {
     }
 
     const { speedMult, accelMult } = computeBoostMultipliers(boostState, turboOn, preview);
-    const baseMax = (preview ? 34 : 29) * speedMult;
+    const baseMax = (preview ? 34 : PLAYER_TOP_SPEED) * speedMult;
     const env = {
       maxForward: cruiseSpeedCap !== undefined ? Math.max(2, Math.min(baseMax, cruiseSpeedCap)) : baseMax,
       offRoad,
@@ -1147,8 +1193,15 @@ export function startGame(root: HTMLElement): void {
       roadAlign: !preview,
       releaseStop: !preview && !autoDriveOn && hopY <= 0.02 && (driveMode === 'release-stop' || driveMode === 'hold'),
     };
-    const step = stepDrive(body, { throttle: throttleLive, steer: steerInput }, env, dt);
+    // Sub-step at high speed so the faster ML350 (and Nitro Boost) never skips through a car or wall in one frame.
+    const subSteps = Math.max(1, Math.min(6, Math.ceil((Math.abs(body.speed) * dt) / MAX_STEP_DISTANCE)));
+    let step = stepDrive(body, { throttle: throttleLive, steer: steerInput }, env, dt / subSteps);
     body = step.body;
+    for (let s = 1; s < subSteps; s++) {
+      const next = stepDrive(body, { throttle: throttleLive, steer: steerInput }, env, dt / subSteps);
+      body = next.body;
+      if (next.impact) step = next;
+    }
 
     // Keep Chidima cleanly on the highway & shoulder corridor (with extra pull-off room at fuel stations)
     const maxLat = nearFuel(body.x, body.z) || (body.z >= 10010 && body.z <= 10075) ? 14.8 : 10.6;
@@ -3527,7 +3580,8 @@ export function startGame(root: HTMLElement): void {
     hemi.color.setHex(sky.ambient);
     hemi.intensity = sky.night > 0.8 ? 0.22 : 0.5 + (1 - sky.night) * 0.48;
     sun.color.setHex(sky.sun);
-    sun.intensity = sky.night > 0.8 ? 0.1 : 0.4 + (1 - sky.night) * 1.18;
+    // Ride Danfo lights its streets with a strong 2.3 key sun; daytime here now peaks at ~2.1 (was 1.58).
+    sun.intensity = sky.night > 0.8 ? 0.1 : 0.45 + (1 - sky.night) * 1.65;
     const ahead = 14;
     const pose = routePose(body.z, body.x, 0);
     sun.position.set(pose.x + 22, pose.y + sky.sunHeight + 28, pose.z + ahead);
@@ -3684,6 +3738,43 @@ export function startGame(root: HTMLElement): void {
     const follow = shot || mode === 'title' || scripted || jumpSnap ? 1 : 1 - Math.pow(0.012, dt);
     camera.position.lerp(desired, follow);
     camera.lookAt(look);
+  }
+
+  /**
+   * Visual upgrade (Dec 2026): denser roadside towns and grass, placed only where no existing scenery stands.
+   * Runs once after the whole world is built; adds a few hundred merged meshes, nothing that moves.
+   */
+  function buildRoadsideScenery(): void {
+    const t0 = performance.now();
+    const dynamicRoots = new Set<THREE.Object3D>([chidima.group, skyRig.group, ...traffic.map((c) => c.mesh)]);
+    const others = scene.children.filter(
+      (o) => !dynamicRoots.has(o) && o.name !== 'static-batch' && !(o as THREE.Light).isLight,
+    );
+    const all: Footprint[] = [...routeSceneryFootprints];
+    collectFootprints(others, { minSize: 0.3, maxSize: 120 }, all);
+    const big = new FootprintGrid();
+    const solid = new FootprintGrid();
+    for (const f of all) {
+      const size = Math.max(f.maxX - f.minX, f.maxZ - f.minZ);
+      if (size >= 6.5) big.add(f);
+      if (size >= 1.6) solid.add(f);
+    }
+    const coastal = (z: number, dx: number) => coastalDepthAt(z, dx) !== null;
+    const towns = buildRoadsideTowns(scene, { grid: big, coastal });
+    // Grass must also avoid the new buildings.
+    for (const f of towns.placed) solid.add(f);
+    const tufts = buildGroundCover(scene, {
+      z0: 720,
+      z1: ROAD_END_Z - 40,
+      blocked: (x, z) => solid.hitsPoint(x, z),
+      coastal,
+      skipZ: (z) => (z > BRIDGE.z0 - 14 && z < BRIDGE.z1 + 14) || (z > NIGHT_Z - 10 && z < 1990),
+    });
+    if (import.meta.env.DEV) {
+      console.info(
+        `[visual-upgrade] ${towns.buildings} roadside buildings in ${towns.drawCalls} meshes, ${tufts} grass tufts, ${Math.round(performance.now() - t0)} ms`,
+      );
+    }
   }
 
   function hitsWorld(x: number, z: number): boolean {

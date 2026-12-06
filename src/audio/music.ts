@@ -1,6 +1,10 @@
 /**
- * Copyright-free regional West African soundtrack.
- * Plays a distinct track per country / region and crossfades smoothly as Chidima drives west.
+ * Copyright-free regional West African soundtrack, played the Ride Danfo way.
+ *
+ * Ride Danfo keeps a pool of full-length royalty-free tracks per region (CC0 Kaino, CC BY Alex Morgan) and plays
+ * them one after another, opener first. Chidima now does the same: every country keeps its own signature tune
+ * (played twice when it is a short loop), then the region's road-trip playlist carries on (the original
+ * "Chidima Highway Highlife" plus Ride Danfo's tracks), and the player crossfades whenever the car crosses a border.
  */
 
 import { legAt, type LegId } from '../trip/legs';
@@ -80,8 +84,47 @@ const REGION_TRACKS: Record<MusicRegionId, TrackDef> = {
   },
 };
 
-const BASE_MUSIC_VOL = 0.24;
-const DUCKED_MUSIC_VOL = 0.09;
+/** Full-length road-trip tracks shared across the route. Credits: docs/audio-credits.md. */
+export const HIGHWAY_TRACKS: TrackDef[] = [
+  { url: `${base}audio/music/chidima-highway-highlife.ogg`, label: '♪ Chidima Highway Highlife (original)' },
+  { url: `${base}audio/music/nigeria-tidal-atlas.ogg`, label: '♪ Tidal Atlas · Kaino (CC0)' },
+  { url: `${base}audio/music/nigeria-wandering-orbit.ogg`, label: '♪ Wandering Orbit · Kaino (CC0)' },
+  { url: `${base}audio/music/nigeria-afro-house.ogg`, label: '♪ Afro House · Alex Morgan (CC BY)' },
+  { url: `${base}audio/music/ghana-hot-amapiano.ogg`, label: '♪ Hot Amapiano Beats · Alex Morgan (CC BY)' },
+  { url: `${base}audio/music/nigeria-silver-prism.ogg`, label: '♪ Silver Prism · Kaino (CC0)' },
+];
+
+/** Which shared tracks follow each region's signature tune (indices into HIGHWAY_TRACKS). */
+const REGION_PLAYLIST: Record<MusicRegionId, number[]> = {
+  nigeria: [0, 1, 2],
+  seme: [3, 1],
+  benin: [0, 2],
+  togo: [1, 0],
+  burkina: [2, 0],
+  ghana: [4, 0],
+  cote: [0, 3],
+  liberia: [1, 0],
+  guinea: [2, 0],
+  mali: [0, 2],
+  gambia: [1, 0],
+  senegal: [0, 4],
+};
+
+/** Signature loops shorter than this play twice before the playlist moves on. */
+const SHORT_LOOP_SEC = 40;
+
+export function playlistForRegion(region: MusicRegionId): TrackDef[] {
+  const sig = REGION_TRACKS[region];
+  const list = [sig];
+  for (const i of REGION_PLAYLIST[region]) {
+    const t = HIGHWAY_TRACKS[i];
+    if (t.url !== sig.url) list.push(t);
+  }
+  return list;
+}
+
+const BASE_MUSIC_VOL = 0.32;
+const DUCKED_MUSIC_VOL = 0.1;
 const FADE_MS = 50;
 const FADE_STEP = 0.025;
 
@@ -92,12 +135,16 @@ let started = false;
 let muted = false;
 let ducked = false;
 let fadeTimer: number | null = null;
+/** Position in the active region's playlist, and how many times the current entry has played. */
+let playlistIdx = 0;
+let playsOfCurrent = 0;
 
 function activeTrackDef(): TrackDef {
   if (activeRegion === 'cote' && coteBeachTrack) {
     return COTE_BEACH_TRACKS[coteBeachTrack];
   }
-  return REGION_TRACKS[activeRegion];
+  const list = playlistForRegion(activeRegion);
+  return list[playlistIdx % list.length];
 }
 
 function regionAt(z: number, isNight: boolean | number = false): MusicRegionId {
@@ -107,13 +154,36 @@ function regionAt(z: number, isNight: boolean | number = false): MusicRegionId {
   return leg;
 }
 
+function onTrackEnded(url: string): void {
+  if (!started || url !== activeTrackDef().url) return;
+  const el = audioCache.get(url);
+  // Beach-hub picks loop on purpose (the player chose that song).
+  if (activeRegion === 'cote' && coteBeachTrack) {
+    el?.play().catch(() => {});
+    return;
+  }
+  playsOfCurrent += 1;
+  const short = el && Number.isFinite(el.duration) && el.duration < SHORT_LOOP_SEC;
+  if (short && playsOfCurrent < 2) {
+    if (el) {
+      el.currentTime = 0;
+      el.play().catch(() => {});
+    }
+    return;
+  }
+  playlistIdx = (playlistIdx + 1) % playlistForRegion(activeRegion).length;
+  playsOfCurrent = 0;
+  playActiveTrack(true);
+}
+
 function getOrCreateAudio(url: string): HTMLAudioElement {
   const existing = audioCache.get(url);
   if (existing) return existing;
   const el = new Audio(url);
-  el.loop = true;
+  el.loop = false;
   el.preload = 'auto';
   el.volume = 0;
+  el.addEventListener('ended', () => onTrackEnded(url));
   audioCache.set(url, el);
   return el;
 }
@@ -147,9 +217,10 @@ function ensureFadeLoop(): void {
   }, FADE_MS);
 }
 
-function playActiveTrack(): void {
+function playActiveTrack(fromStart = false): void {
   if (!started || muted) return;
   const el = getOrCreateAudio(activeTrackDef().url);
+  if (fromStart || el.ended) el.currentTime = 0;
   el.play().catch(() => {});
   ensureFadeLoop();
 }
@@ -164,7 +235,10 @@ export function setMusicZone(z: number, isNight: boolean | number = false): stri
   if (nextRegion !== activeRegion) {
     activeRegion = nextRegion;
     if (nextRegion !== 'cote') coteBeachTrack = null;
-    if (started) playActiveTrack();
+    // Every new country opens with its own signature tune, Ride Danfo style.
+    playlistIdx = 0;
+    playsOfCurrent = 0;
+    if (started) playActiveTrack(true);
   }
   return activeTrackDef().label;
 }

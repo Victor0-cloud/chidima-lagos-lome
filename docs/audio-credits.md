@@ -11,3 +11,20 @@ The driving music is from Ride Danfo, Say's own game, royalty-free. These are co
 The player crossfades when the car leaves Lagos for the hills, and again when the road straightens for the border.
 
 The horn beep in `src/audio/horn.ts` is an original tone, not a recording.
+
+## Visual-upgrade highway playlist (feat/visual-upgrade)
+
+On the open highway the game now plays a rotating playlist, the way Ride Danfo does, opened by Chidima's own signature tune. Short regional loops (under 40 s) play twice before the playlist moves on. Côte beach picks still loop.
+
+| File | Title / licence | Source |
+| --- | --- | --- |
+| `public/audio/music/chidima-highway-highlife.ogg` | Chidima Highway Highlife, original | Synthesised from scratch by `tools/chidima_highlife.py` (Karplus-Strong guitars, bass, percussion); no samples, no copyrighted material |
+| `public/audio/music/nigeria-tidal-atlas.ogg` | Tidal Atlas, Kaino (CC0) | Copied from Ride Danfo `music/nigeria_tidal_atlas.ogg` |
+| `public/audio/music/nigeria-wandering-orbit.ogg` | Wandering Orbit, Kaino (CC0) | Copied from Ride Danfo `music/nigeria_wandering_orbit.ogg` |
+| `public/audio/music/nigeria-afro-house.ogg` | Afro House, Alex Morgan (CC BY) | Already in Chidima (from Ride Danfo) |
+| `public/audio/music/ghana-hot-amapiano.ogg` | Hot Amapiano Beats, Alex Morgan (CC BY) | Already in Chidima (from Ride Danfo) |
+| `public/audio/music/nigeria-silver-prism.ogg` | Silver Prism, Kaino (CC0) | Already in Chidima (from Ride Danfo) |
+
+CC BY tracks need the credit line "Music: Alex Morgan (CC BY)" in the game's credits or store listing.
+
+Traffic buses and cars are ports of Ride Danfo's `play.html` vehicle models (already in `src/world/traffic.ts`); no new third-party art.

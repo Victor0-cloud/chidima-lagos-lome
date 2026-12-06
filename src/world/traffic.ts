@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeSubtreeByMaterial } from '../render/static-batch';
 import { LANES, ROAD_END_Z } from './roads';
 import { groundVehiclePose } from './route';
 
@@ -720,48 +721,46 @@ function makeKeke(): BuiltVehicle {
   return { group: g, wheels, brakeLamps: [bL, bR], wheelRadius: 0.26 };
 }
 
-export function createTraffic(count = 4): TrafficCar[] {
+/**
+ * Ride Danfo-style highway traffic mix (models ported from Ride Danfo's createDanfoMinibus / createTrafficMesh):
+ * yellow Lagos danfos, Ghana tro-tros, Dakar car rapide-style buses, korope minibuses, sedans, yellow taxis,
+ * 4x4 pickups, an intercity coaster and the odd lorry.
+ */
+export const TRAFFIC_MIX: { make: (seed: number) => BuiltVehicle; speed: number; length: number; width: number; hwb: number }[] = [
+  { make: () => makeExactDanfoMinibus('NG'), speed: 11.4, length: 4.65, width: 2.08, hwb: 1.38 },
+  { make: (i) => makeSedanOrTaxi(i), speed: 13.8, length: 4.25, width: 1.88, hwb: 1.28 },
+  { make: () => makeExactDanfoMinibus('GH'), speed: 11.8, length: 4.65, width: 2.08, hwb: 1.38 },
+  { make: (i) => makeKorope(i), speed: 12.4, length: 3.95, width: 1.9, hwb: 1.26 },
+  { make: (i) => makeSedanOrTaxi(i), speed: 14.2, length: 4.25, width: 1.88, hwb: 1.28 },
+  { make: (i) => makePickup4x4(i), speed: 13.2, length: 5.0, width: 1.96, hwb: 1.52 },
+  { make: () => makeExactDanfoMinibus('SN'), speed: 11.6, length: 4.65, width: 2.08, hwb: 1.38 },
+  { make: (i) => makeCoasterCoach(i), speed: 12.6, length: 6.3, width: 2.26, hwb: 2.0 },
+  { make: (i) => makeSedanOrTaxi(i), speed: 13.4, length: 4.25, width: 1.88, hwb: 1.28 },
+  { make: (i) => makeHeavyTruck(i), speed: 10.6, length: 6.9, width: 2.34, hwb: 1.85 },
+  { make: (i) => makeKorope(i), speed: 12.0, length: 3.95, width: 1.9, hwb: 1.26 },
+  { make: () => makeExactDanfoMinibus('NG'), speed: 11.2, length: 4.65, width: 2.08, hwb: 1.38 },
+];
+
+/** Vehicles on the road at once. Was 4 (one every 240 m); now 12, one every ~95 m, so the highway feels lived-in. */
+export const TRAFFIC_COUNT = 12;
+
+export function createTraffic(count = TRAFFIC_COUNT): TrafficCar[] {
   const cars: TrafficCar[] = [];
   for (let i = 0; i < count; i++) {
     const outbound = i % 2 === 0;
     const dir: 1 | -1 = outbound ? 1 : -1;
     const lanes = outbound ? LANES.outbound : LANES.inbound;
     const x = lanes[Math.floor(i / 2) % lanes.length];
-    // Sparse, wide 240m spacing (only 4 vehicles total!) so the road stays open, smooth, and uncluttered
-    const z = 140 + i * 240;
+    const z = 140 + i * 95;
 
-    let built: BuiltVehicle;
-    let baseSpeed = 12;
-    let length = 4.65;
-    let width = 2.08;
-    let halfWheelbase = 1.38;
-    const slot = i % 4;
-
-    if (slot === 0) {
-      built = makeExactDanfoMinibus('NG');
-      baseSpeed = 11.4;
-      length = 4.65;
-      width = 2.08;
-      halfWheelbase = 1.38;
-    } else if (slot === 1) {
-      built = makeExactDanfoMinibus('GH');
-      baseSpeed = 11.8;
-      length = 4.65;
-      width = 2.08;
-      halfWheelbase = 1.38;
-    } else if (slot === 2) {
-      built = makeSedanOrTaxi(i);
-      baseSpeed = 13.8;
-      length = 4.25;
-      width = 1.88;
-      halfWheelbase = 1.28;
-    } else {
-      built = makePickup4x4(i);
-      baseSpeed = 13.2;
-      length = 5.0;
-      width = 1.96;
-      halfWheelbase = 1.52;
-    }
+    const spec = TRAFFIC_MIX[i % TRAFFIC_MIX.length];
+    const built = spec.make(i + 3);
+    // Same look, fewer draw calls: merge each body's static parts per material (wheels & brake lamps stay live).
+    mergeSubtreeByMaterial(built.group, new Set<THREE.Object3D>([...built.wheels, ...built.brakeLamps]));
+    const baseSpeed = spec.speed;
+    const length = spec.length;
+    const width = spec.width;
+    const halfWheelbase = spec.hwb;
 
     const gp = groundVehiclePose(z, x, dir === 1 ? 0 : Math.PI, halfWheelbase, width * 0.44);
     built.group.position.set(gp.x, gp.y + ROAD_SURFACE_Y, gp.z);

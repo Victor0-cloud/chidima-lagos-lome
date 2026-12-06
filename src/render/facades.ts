@@ -176,14 +176,15 @@ export function nightRoadTexture(): THREE.CanvasTexture {
 }
 
 export function earthTexture(green: boolean): THREE.CanvasTexture {
+  if (green) return lushGrassTexture();
   const c = document.createElement('canvas');
   c.width = 256;
   c.height = 256;
   const g = c.getContext('2d')!;
-  g.fillStyle = green ? '#4b7a42' : '#b27844';
+  g.fillStyle = '#b27844';
   g.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 140; i++) {
-    g.fillStyle = green ? (i % 2 ? '#5c8d52' : '#3a6234') : i % 2 ? '#c9915a' : '#966134';
+    g.fillStyle = i % 2 ? '#c9915a' : '#966134';
     g.fillRect((i * 47) % 256, (i * 91) % 256, 6 + (i % 5), 4);
   }
   const tex = new THREE.CanvasTexture(c);
@@ -191,4 +192,84 @@ export function earthTexture(green: boolean): THREE.CanvasTexture {
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(18, 18);
   return tex;
+}
+
+/** Small deterministic PRNG so procedural textures look identical on every load. */
+function seeded(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Bright, saturated tropical lawn grass (Ride Danfo's 0x5c8a47 lawn tone, with blade detail) for the Lagos city ground.
+ */
+export function lushGrassTexture(): THREE.CanvasTexture {
+  const tex = new THREE.CanvasTexture(grassCanvas(['#4f8f3a', '#5fa044', '#447f32', '#6cae4e', '#3d7330'], 11));
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(26, 26);
+  tex.anisotropy = 8;
+  return tex;
+}
+
+/**
+ * Near-white grass detail texture (blades, clumps and soil specks in light greys/greens).
+ * The route terrain multiplies it by per-vertex colours, so one texture can be laterite verge,
+ * lush coastal grass or dry Sahel grass depending on where on the trip it is.
+ */
+export function grassDetailTexture(): THREE.CanvasTexture {
+  const tex = new THREE.CanvasTexture(grassCanvas(['#e9f2e2', '#f7fbf2', '#d5e3cc', '#ffffff', '#c7d8bd'], 23));
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+function grassCanvas(palette: string[], seed: number): HTMLCanvasElement {
+  const rand = seeded(seed);
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const g = c.getContext('2d')!;
+  g.fillStyle = palette[0];
+  g.fillRect(0, 0, 256, 256);
+  // Soft mottled clumps
+  for (let i = 0; i < 70; i++) {
+    g.fillStyle = palette[1 + Math.floor(rand() * (palette.length - 1))];
+    g.globalAlpha = 0.35 + rand() * 0.35;
+    const x = rand() * 256;
+    const y = rand() * 256;
+    const r = 6 + rand() * 18;
+    for (const [ox, oy] of [[0, 0], [256, 0], [-256, 0], [0, 256], [0, -256]]) {
+      g.beginPath();
+      g.ellipse(x + ox, y + oy, r, r * 0.7, rand() * Math.PI, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+  // Grass blades
+  g.lineWidth = 1.2;
+  for (let i = 0; i < 1400; i++) {
+    g.strokeStyle = palette[Math.floor(rand() * palette.length)];
+    g.globalAlpha = 0.55 + rand() * 0.45;
+    const x = rand() * 256;
+    const y = rand() * 256;
+    const len = 3 + rand() * 6;
+    const lean = (rand() - 0.5) * 3;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x + lean, y - len);
+    g.stroke();
+  }
+  // Tiny soil specks
+  g.globalAlpha = 0.25;
+  g.fillStyle = '#6b5a3a';
+  for (let i = 0; i < 60; i++) g.fillRect(rand() * 256, rand() * 256, 1.5, 1.5);
+  g.globalAlpha = 1;
+  return c;
 }

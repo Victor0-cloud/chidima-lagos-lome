@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { earthTexture, facadeTexture, wallColor } from '../render/facades';
+import { facadeTexture, grassDetailTexture, wallColor } from '../render/facades';
+import { groundTintAt } from './ground-cover';
 import {
   BURKINA_Z,
   CINKASSE_Z,
@@ -48,7 +49,7 @@ const COASTAL_SPANS: [number, number, -1 | 1, CoastalKind][] = [
   [14080, DAKAR_Z + 120, 1, 'ocean'],
 ];
 
-function coastalDepthAt(z: number, dx: number): number | null {
+export function coastalDepthAt(z: number, dx: number): number | null {
   for (const [z0, z1, side, kind] of COASTAL_SPANS) {
     if (z >= z0 - 12 && z <= z1 + 12) {
       if (side > 0 && dx > 15) {
@@ -89,12 +90,12 @@ export function buildRouteWorld(scene: THREE.Scene, people: Person[] = []): void
     roughness: 0.78,
     side: THREE.DoubleSide,
   });
-  const earthMap = earthTexture(false);
-  earthMap.repeat.set(64, 240);
+  // Grass detail texture tinted per vertex: laterite verge -> lush coastal grass -> dry Sahel savanna.
+  const grassMap = grassDetailTexture();
   const terrainMat = new THREE.MeshStandardMaterial({
-    map: earthMap,
-    color: 0xc99c62,
-    roughness: 0.96,
+    map: grassMap,
+    vertexColors: true,
+    roughness: 0.94,
     side: THREE.DoubleSide,
   });
   const roadMap = tarmacTexture();
@@ -230,6 +231,8 @@ function terrainSpan(scene: THREE.Scene, z0: number, z1: number, material: THREE
   const rows = Math.floor((z1 - z0) / stepZ) + 1;
   const positions: number[] = [];
   const uvs: number[] = [];
+  const colors: number[] = [];
+  const tint = new THREE.Color();
   const indices: number[] = [];
 
   for (let iz = 0; iz < rows; iz++) {
@@ -258,7 +261,10 @@ function terrainSpan(scene: THREE.Scene, z0: number, z1: number, material: THREE
       }
 
       positions.push(cx + dx, y, z);
-      uvs.push((dx + 260) / 520, (z - z0) / 360);
+      // ~5.5 m grass tiles, square in both directions
+      uvs.push(dx / 5.5, (z - z0) / 5.5);
+      groundTintAt(z, dx, coastDepth !== null, tint);
+      colors.push(tint.r, tint.g, tint.b);
     }
   }
 
@@ -272,6 +278,7 @@ function terrainSpan(scene: THREE.Scene, z0: number, z1: number, material: THREE
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geo.setIndex(indices);
   geo.computeVertexNormals();
   const mesh = new THREE.Mesh(geo, material);

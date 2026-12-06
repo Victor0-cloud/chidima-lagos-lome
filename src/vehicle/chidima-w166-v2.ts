@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { mergeSubtreeByMaterial } from '../render/static-batch';
 import { deinterleaveGeometry, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CAR_FALLBACK_URL, CAR_MODEL_URL } from './car-config';
 
@@ -804,6 +805,8 @@ export function buildW166Core(options: W166CoreOptions = {}): W166CoreRig {
         });
       }
 
+      // Same look, far fewer draw calls: fold the GLB's ~900 static nodes into one mesh per material.
+      if (!isFallback) mergeSubtreeByMaterial(root);
       group.add(root);
       resolve();
     };
