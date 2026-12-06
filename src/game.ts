@@ -927,6 +927,7 @@ export function startGame(root: HTMLElement): void {
       state.countryId = legAt(startAt);
       weather = createWeather(newSeed());
       weatherLook = currentLook(weather);
+      if (devWeather) snapWeather(devWeather);
       activeTrigger = null;
       activeStation = null;
       fan = null;
