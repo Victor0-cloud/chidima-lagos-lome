@@ -84,6 +84,7 @@ export function buildLagos(scene: THREE.Scene): LagosWorld {
 
   // City asphalt road (y = 0.02, matching route-mesh asphalt y = 0.02 seamlessly)
   const roadMat = new THREE.MeshStandardMaterial({ map: roadTexture(), roughness: 0.9 });
+  roadMat.userData.wetSurface = 'road';
   const roadLen = CITY_END_Z - ROAD_START_Z;
   const road = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_HALF * 2, roadLen), roadMat);
   road.rotation.x = -Math.PI / 2;

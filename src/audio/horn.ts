@@ -14,6 +14,11 @@ export function unlockAudio(): void {
   context();
 }
 
+/** Shared WebAudio context for other synthesized sound modules (weather ambience). Null in headless Node. */
+export function sharedAudioContext(): AudioContext | null {
+  return context();
+}
+
 export function honk(): void {
   const audio = context();
   if (!audio) return;

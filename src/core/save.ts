@@ -1,6 +1,7 @@
 import type { DriveMode, GameState, SteerMode } from './types';
 import type { FestivalProgress } from '../festival/monrovia-festival';
 import { upgradeLegacyMemoryPhotos } from '../victory/victory-sequence';
+import { isWeatherSave, type WeatherSave } from '../weather/weather';
 
 export const SAVE_KEY = 'chidima-save-v1';
 
@@ -20,6 +21,8 @@ export interface SaveData {
   festival?: FestivalProgress;
   /** Persistent SAMPLE scoreboard counters alongside festival memories. */
   raised?: { cancer: number; autism: number };
+  /** Settings: Auto weather (default ON when absent). */
+  weatherAuto?: boolean;
   snapshot: null | {
     state: GameState;
     pose: Pose;
@@ -31,6 +34,8 @@ export interface SaveData {
     cashAtStart: number;
     runMinutes: number;
     runStatus: string;
+    /** Weather clock so Continue resumes the same sky. */
+    weather?: WeatherSave;
   };
 }
 
@@ -55,6 +60,12 @@ export function decodeSave(raw: string | null): SaveData {
     }
     if (parsed.driveMode && !VALID_DRIVE.includes(parsed.driveMode)) {
       parsed.driveMode = 'hold';
+    }
+    if (parsed.weatherAuto !== undefined && typeof parsed.weatherAuto !== 'boolean') {
+      delete parsed.weatherAuto;
+    }
+    if (parsed.snapshot && parsed.snapshot.weather !== undefined && !isWeatherSave(parsed.snapshot.weather)) {
+      delete parsed.snapshot.weather;
     }
     if (parsed.festival?.memories?.length) {
       parsed.festival.memories = upgradeLegacyMemoryPhotos(parsed.festival.memories, true);

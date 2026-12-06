@@ -29,6 +29,8 @@ export interface DriveEnv {
   roadAlign?: boolean;
   /** Trotro Driver clean firm stop when throttle is released with Auto-Drive OFF. */
   releaseStop?: boolean;
+  /** Tyre grip from the weather: 1 dry, ~0.84 in a thunderstorm. Softens acceleration, braking and turn-in. */
+  grip?: number;
 }
 
 export interface DriveStep {
@@ -65,6 +67,10 @@ export function stepDrive(body: Body, input: DriveInput, env: DriveEnv, dt: numb
   const steerMul = profile?.steerResponse ?? 1;
   const roughMul = profile?.roughControl ?? 1;
   const fatigue = env.fatigue ?? 100;
+  const grip = clamp(env.grip ?? 1, 0.7, 1);
+  // Mild and fair: at grip 0.84 acceleration is ~92%, braking ~84%, steering ~94%.
+  const gripAccel = 0.5 + 0.5 * grip;
+  const gripSteer = 0.6 + 0.4 * grip;
 
   const throttle = clamp(input.throttle, -1, 1);
   let steer = clamp(input.steer, -1, 1);
@@ -85,12 +91,12 @@ export function stepDrive(body: Body, input: DriveInput, env: DriveEnv, dt: numb
   if (throttle > 0) {
     if (speed >= -0.4) {
       const taper = 1 - 0.45 * Math.min(1, Math.max(0, speed) / Math.max(1, cap));
-      speed += ACCEL * accelMul * taper * throttle * dt;
+      speed += ACCEL * accelMul * gripAccel * taper * throttle * dt;
     } else {
-      speed += BRAKE * brakeMul * dt;
+      speed += BRAKE * brakeMul * grip * dt;
     }
   } else if (throttle < 0) {
-    if (speed > 0.35) speed -= BRAKE * brakeMul * Math.abs(throttle) * dt;
+    if (speed > 0.35) speed -= BRAKE * brakeMul * grip * Math.abs(throttle) * dt;
     else speed -= REVERSE_ACCEL * Math.abs(throttle) * dt;
   } else if (env.releaseStop) {
     // Trotro Driver lift-off power cut: clean, firm stop right to 0 km/h without endless coasting
@@ -109,7 +115,7 @@ export function stepDrive(body: Body, input: DriveInput, env: DriveEnv, dt: numb
   const absR = Math.abs(steer);
   if (Math.abs(speed) > 0.28 && absR > 0.005) {
     const shaped = 0.35 * absR + 0.65 * absR * absR;
-    const turnR = Math.max(5.2 / (steerMul * fatigueResponse), (speed * speed) / 42);
+    const turnR = Math.max(5.2 / (steerMul * fatigueResponse * gripSteer), (speed * speed) / (42 * gripSteer));
     const gate = Math.min(1, (Math.abs(speed) - 0.28) / 1.8);
     const yawRate = Math.sign(steer) * shaped * (Math.max(3.2, Math.abs(speed)) / turnR) * gate;
     heading -= yawRate * dt * Math.sign(speed);
