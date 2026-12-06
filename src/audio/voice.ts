@@ -71,9 +71,81 @@ let activeAudio: HTMLAudioElement | null = null;
 let sequenceToken = 0;
 let lastSpokenKey = '';
 let lastSpokenAt = 0;
-/** One waiting line: a non-priority line that arrives while another is speaking is played right after it, not dropped. */
+/**
+ * One waiting line: a non-priority line that arrives while another is speaking plays right after it, but only if the wait is
+ * short (QUEUE_MAX_WAIT_MS). Longer waits would make the voice trail its speech bubble, so those lines skip the voice instead.
+ */
 let queuedLine: { speaker: string; text: string; options?: SpeakOptions; at: number } | null = null;
-const QUEUE_MAX_AGE_MS = 6000;
+const QUEUE_MAX_WAIT_MS = 1500;
+const QUEUE_MAX_AGE_MS = 2500;
+/** If a clip hasn't started this long after play(), show the bubble anyway. */
+const START_TIMEOUT_MS = 700;
+
+/** Clip pool: every voice mp3 is an HTMLAudioElement that is created (and so fetched + decoded) ahead of time, then reused. */
+const clipPool = new Map<string, HTMLAudioElement>();
+const CLIP_POOL_MAX = 60;
+let activeChain: string[] = [];
+let activeChainIndex = 0;
+let activeOptions: SpeakOptions | undefined;
+
+function getClip(file: string): HTMLAudioElement {
+  let el = clipPool.get(file);
+  if (el) {
+    clipPool.delete(file);
+    clipPool.set(file, el); // refresh LRU order
+    return el;
+  }
+  el = new Audio(`${base}audio/voices/${file}`);
+  el.preload = 'auto';
+  el.volume = 0.96;
+  clipPool.set(file, el);
+  if (clipPool.size > CLIP_POOL_MAX) {
+    for (const [k, v] of clipPool) {
+      if (v !== activeAudio && !activeChain.includes(k)) {
+        clipPool.delete(k);
+        break;
+      }
+    }
+  }
+  return el;
+}
+
+/** Start fetching/decoding these clips now so the line is ready the instant it is spoken. */
+export function preloadVoiceClips(files: readonly string[]): void {
+  if (typeof window === 'undefined' || typeof Audio === 'undefined') return;
+  for (const f of files) getClip(f);
+}
+
+/** Preload the clips for one line (same lookup as speakVoice). */
+export function preloadVoiceLine(
+  speaker: string,
+  text: string,
+  options?: { who?: 'chidima' | 'uju'; secondaryText?: string },
+): void {
+  const r = resolveVoiceClips(speaker, text, options);
+  if (r) preloadVoiceClips(r.files);
+}
+
+/** How long (ms) until the voice that is speaking now, including the rest of its clip chain, has finished. */
+function remainingSpeechMs(): number {
+  if (!activeAudio || activeAudio.paused) return 0;
+  const cur = Number.isFinite(activeAudio.duration) ? Math.max(0, activeAudio.duration - activeAudio.currentTime) * 1000 : 2500;
+  let rest = 0;
+  for (let i = activeChainIndex + 1; i < activeChain.length; i++) {
+    const d = clipPool.get(activeChain[i])?.duration;
+    rest += (Number.isFinite(d) ? (d as number) * 1000 : 2500) + 90;
+  }
+  return cur + rest;
+}
+
+/** Calls the line's onStart exactly once (when the voice begins, or at once when the line will not be voiced). */
+function fireOnStart(options?: SpeakOptions): void {
+  const cb = options?.onStart;
+  if (cb) {
+    options.onStart = undefined;
+    cb();
+  }
+}
 
 export function unlockVoices(): void {
   unlocked = true;
@@ -93,7 +165,13 @@ export function isVoiceSpeaking(): boolean {
 }
 
 export function stopCurrentVoice(): void {
-  queuedLine = null;
+  if (queuedLine) {
+    const q = queuedLine;
+    queuedLine = null;
+    fireOnStart(q.options); // dropped: the bubble still appears, just without the late voice
+  }
+  fireOnStart(activeOptions); // interrupted before it began: show its bubble now
+  activeOptions = undefined;
   sequenceToken += 1;
   if (activeAudio) {
     activeAudio.pause();
@@ -137,25 +215,45 @@ function findManifestClips(cast: VoiceCast, speaker: string, candidates: string[
   return undefined;
 }
 
-function playClipChain(files: string[], index: number, token: number): void {
+function playClipChain(files: string[], index: number, token: number, options?: SpeakOptions): void {
   if (token !== sequenceToken || index >= files.length || voiceMuted) {
     if (token === sequenceToken) {
       activeAudio = null;
+      activeChain = [];
       setMusicDuck(false);
+      fireOnStart(options);
       flushQueuedLine();
     }
     return;
   }
-  const audio = new Audio(`${base}audio/voices/${files[index]}`);
+  const audio = getClip(files[index]);
+  if (audio.currentTime > 0) audio.currentTime = 0;
   audio.volume = 0.96;
   activeAudio = audio;
+  activeChain = files;
+  activeChainIndex = index;
+  activeOptions = options;
+  if (index + 1 < files.length) getClip(files[index + 1]); // next clip of the chain is ready before this one ends
   setMusicDuck(true);
+  let started = false;
+  const begin = () => {
+    if (started) return;
+    started = true;
+    audio.removeEventListener('playing', begin);
+    window.clearTimeout(startTimer);
+    fireOnStart(options);
+  };
+  const startTimer = window.setTimeout(begin, START_TIMEOUT_MS);
+  audio.addEventListener('playing', begin);
   const advance = () => {
+    audio.removeEventListener('playing', begin);
+    begin();
     if (token !== sequenceToken) return;
     if (index + 1 < files.length) {
-      window.setTimeout(() => playClipChain(files, index + 1, token), 90);
+      window.setTimeout(() => playClipChain(files, index + 1, token, options), 90);
     } else {
       activeAudio = null;
+      activeChain = [];
       setMusicDuck(false);
       flushQueuedLine();
     }
@@ -165,21 +263,45 @@ function playClipChain(files: string[], index: number, token: number): void {
   audio.play().catch(advance);
 }
 
-type SpeakOptions = { who?: 'chidima' | 'uju'; secondaryText?: string; priority?: boolean };
+/** Which clip files would speakVoice() play for this line? (undefined = the line is silent.) Used by the voice audit test. */
+export function resolveVoiceClips(
+  speaker: string,
+  text: string,
+  options?: { who?: 'chidima' | 'uju'; secondaryText?: string },
+): { cast: VoiceCast; files: string[] } | undefined {
+  const cast = resolveVoiceCast(speaker, options?.who);
+  const candidates = options?.secondaryText ? [options.secondaryText, `${text} ${options.secondaryText}`, text] : [text];
+  const files = findManifestClips(cast, speaker, candidates);
+  return files && files.length ? { cast, files } : undefined;
+}
+
+type SpeakOptions = {
+  who?: 'chidima' | 'uju';
+  secondaryText?: string;
+  priority?: boolean;
+  /**
+   * Called exactly once, when the voice actually starts playing, or straight away if this line will not be voiced
+   * (muted, no clip, duplicate, or it would have to wait too long). Show the speech bubble from here so bubble and voice start together.
+   */
+  onStart?: () => void;
+};
 
 function flushQueuedLine(): void {
   const q = queuedLine;
   queuedLine = null;
-  if (!q || performance.now() - q.at > QUEUE_MAX_AGE_MS) return;
+  if (!q) return;
+  if (performance.now() - q.at > QUEUE_MAX_AGE_MS) {
+    fireOnStart(q.options);
+    return;
+  }
   speakVoice(q.speaker, q.text, { ...q.options, priority: true });
 }
 
-export function speakVoice(
-  speaker: string,
-  text: string,
-  options?: SpeakOptions,
-): void {
-  if (!unlocked || voiceMuted || typeof window === 'undefined') return;
+export function speakVoice(speaker: string, text: string, options?: SpeakOptions): 'started' | 'queued' | 'skipped' {
+  if (!unlocked || voiceMuted || typeof window === 'undefined') {
+    fireOnStart(options);
+    return 'skipped';
+  }
 
   const cast = resolveVoiceCast(speaker, options?.who);
   const candidates = options?.secondaryText
@@ -188,12 +310,24 @@ export function speakVoice(
 
   const dedupKey = `${cast}|${normalizeSpeechKey(candidates[0] || text)}`;
   const now = performance.now();
-  if (dedupKey === lastSpokenKey && now - lastSpokenAt < 5000) return;
+  if (dedupKey === lastSpokenKey && now - lastSpokenAt < 5000) {
+    fireOnStart(options);
+    return 'skipped';
+  }
   const clips = findManifestClips(cast, speaker, candidates);
-  if (!clips || !clips.length) return;
+  if (!clips || !clips.length) {
+    fireOnStart(options);
+    return 'skipped';
+  }
   if (!options?.priority && activeAudio && !activeAudio.paused && now - lastSpokenAt < 2800) {
+    // Another line is mid-sentence. Wait for it only if that is short; otherwise the voice would trail the bubble.
+    if (remainingSpeechMs() > QUEUE_MAX_WAIT_MS) {
+      fireOnStart(options);
+      return 'skipped';
+    }
+    if (queuedLine) fireOnStart(queuedLine.options);
     queuedLine = { speaker, text, options, at: now };
-    return;
+    return 'queued';
   }
 
   lastSpokenKey = dedupKey;
@@ -201,5 +335,6 @@ export function speakVoice(
 
   stopCurrentVoice();
   const token = sequenceToken;
-  playClipChain(clips, 0, token);
+  playClipChain(clips, 0, token, options);
+  return 'started';
 }

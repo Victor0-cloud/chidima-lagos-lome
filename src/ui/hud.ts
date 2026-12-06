@@ -1587,8 +1587,14 @@ export function mountHud(root: HTMLElement): Hud {
     toast: (speaker, text, action) => {
       const ms = action ? 9000 : 4200;
       toastActiveUntil = performance.now() + ms;
-      showPeekBubble(speaker, text, false, undefined, ms, action);
-      speakVoice(speaker, text, { priority: true });
+      // The bubble appears the moment its voice clip starts (clips are preloaded), so text and voice stay together.
+      speakVoice(speaker, text, {
+        priority: true,
+        onStart: () => {
+          toastActiveUntil = performance.now() + ms;
+          showPeekBubble(speaker, text, false, undefined, ms, action);
+        },
+      });
     },
     pilotNotice: (text, ms = 2000) => {
       const chip = root.querySelector('#pilot-chip') as HTMLElement;
@@ -1623,14 +1629,20 @@ export function mountHud(root: HTMLElement): Hud {
       if (performance.now() < toastActiveUntil) return;
       lastSubKey = key;
       const speakerLabel = who === 'uju' ? 'Uju' : who === 'chidima' ? 'Chidima' : 'Roadside';
-      showPeekBubble(
-        speakerLabel,
-        `<b>${local}</b><small style="display:block;opacity:.8;margin-top:1px">${english}</small>`,
-        true,
+      speakVoice(speakerLabel, local, {
         who,
-        4400,
-      );
-      speakVoice(speakerLabel, local, { who, secondaryText: english });
+        secondaryText: english,
+        onStart: () => {
+          if (performance.now() < toastActiveUntil) return;
+          showPeekBubble(
+            speakerLabel,
+            `<b>${local}</b><small style="display:block;opacity:.8;margin-top:1px">${english}</small>`,
+            true,
+            who,
+            4400,
+          );
+        },
+      });
     },
     setPortraits: (next) => {
       faces = next;

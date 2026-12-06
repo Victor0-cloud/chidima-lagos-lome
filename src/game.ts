@@ -15,7 +15,7 @@ import {
   waveSound,
 } from './audio/horn';
 import { cycleCoteBeachTrack, setBeachMusicTrack, setMusicZone, startMusic } from './audio/music';
-import { isVoiceMuted, isVoiceSpeaking, speakVoice, unlockVoices } from './audio/voice';
+import { isVoiceMuted, isVoiceSpeaking, preloadVoiceLine, speakVoice, unlockVoices } from './audio/voice';
 import { renderPortraits } from './characters/figures';
 import { driverOf, freshCrew, passengerOf, profileOf } from './characters/profiles';
 import {
@@ -150,6 +150,7 @@ import {
   resetBoostCollectibles,
   stepTurboBoost,
   tryPickUjuBoostLine,
+  UJU_BOOST_LINES,
   updateBoostCollectibles,
 } from './world/boosters';
 import { createBonusCoins, resetBonusCoins, updateBonusCoins } from './world/coins';
@@ -200,6 +201,37 @@ type Modal =
 
 const BORDER_ID = 'eight-point-border';
 const LAGOS_START_Z = 4;
+
+/** Scripted route narration (spoken as toasts). Module-level so the voice clips can be preloaded ahead of the car. */
+const ROUTE_BEATS: { id: string; z: number; who: string; text: string }[] = [
+  { id: 'surulere', z: 90, who: 'Uju', text: 'Chidima, hold our lane steady—let the yellow Danfo buses pass clean.' },
+  { id: 'pump', z: 615, who: 'Chidima', text: 'Green petrol canopy ahead on Badagry road—₦1,100 a litre if we want to top up.' },
+  { id: 'bridge', z: 1000, who: 'Uju', text: 'Crossing the creek bridge now! Seme border and Benin Republic ahead.' },
+  { id: 'papers', z: 1660, who: 'Chidima', text: 'Yellow-fever card and ECOWAS passports ready—Seme Customs ahead!' },
+  { id: 'night', z: NIGHT_Z + 8, who: 'Uju', text: 'Floodlights on the Seme frontier approach. Keep it steady to the barrier.' },
+  {
+    id: 'benin-murals',
+    z: 2045,
+    who: 'Chidima',
+    text: 'Look right—Benin’s Marina Boulev’art & Mur du Patrimoine murals, and the Atlantic beach on our left!',
+  },
+  {
+    id: 'ouidah-arch',
+    z: 2845,
+    who: 'Uju',
+    text: 'Route des Pêches! That’s Ouidah’s Porte du Non-Retour arch right by the Atlantic surf.',
+  },
+  {
+    id: 'togo-coast',
+    z: TOGO_Z + 35,
+    who: 'Chidima',
+    text: 'Hillacondji to Aného & Lomé—golden beaches and crashing Atlantic waves on our left, Lake Togo lagoon on our right!',
+  },
+  { id: 'lome-pass', z: LOME_Z, who: 'Uju', text: 'Lomé behind us! Now north to Burkina Faso and west across West Africa.' },
+  { id: 'accra-arch', z: 6620, who: 'Chidima', text: 'Sea air on the Accra road. Watch the fuel gauge before Elubo.' },
+  { id: 'fouta', z: GUINEA_Z + 90, who: 'Uju', text: 'Fouta Djallon hills! Steep climbs through Guinea toward Mali.' },
+  { id: 'corniche', z: 14120, who: 'Chidima', text: 'The Atlantic on our left—Dakar Corniche is right ahead!' },
+];
 
 export function startGame(root: HTMLElement): void {
   const hud = mountHud(root);
@@ -362,6 +394,8 @@ export function startGame(root: HTMLElement): void {
   let uturn: { leg: number; turned: number; targetHeading: number } | null = null;
   let visualSteer = 0;
   let time = 0;
+  let pendingUjuLine: { line: string; expires: number } | null = null;
+  let voiceWarmAt = -1e9;
   let impactCooldown = 0;
   let fuelSnooze = 0;
   let fatigueWarned = false;
@@ -542,6 +576,7 @@ export function startGame(root: HTMLElement): void {
     if (event.key === 'p' || event.key === 'P' || event.key === 'Escape') togglePause();
   });
   buildRoadsideScenery();
+  warmVoicesAtStart();
   startLoop(tick);
 
   const api = {
@@ -806,15 +841,17 @@ export function startGame(root: HTMLElement): void {
    * or by another voice line. The spoken line is queued behind whatever is speaking (e.g. Uncle Bayo's opening) and
    * played as soon as it finishes, instead of being dropped. One cheer per ~8 s so chained pickups don't spam.
    */
-  let pendingUjuLine: { line: string; expires: number } | null = null;
   function triggerUjuTurboJoy(): void {
     const ujuLine = tryPickUjuBoostLine(boostState, false);
     if (!ujuLine) return;
     const muted = isVoiceMuted();
     if (!muted) ujuJoyScream();
-    hud.showBoostReaction(ujuLine);
-    if (isVoiceSpeaking()) pendingUjuLine = { line: ujuLine, expires: time + 6 };
-    else speakVoice('Uju', ujuLine, { who: 'uju', priority: true });
+    if (isVoiceSpeaking()) {
+      // Wait for the current voice; the reaction bubble then appears together with Uju's voice.
+      pendingUjuLine = { line: ujuLine, expires: time + 6 };
+    } else {
+      speakVoice('Uju', ujuLine, { who: 'uju', priority: true, onStart: () => hud.showBoostReaction(ujuLine) });
+    }
     if (import.meta.env.DEV) console.info('[uju-turbo]', JSON.stringify({ scream: !muted, line: ujuLine, queued: pendingUjuLine !== null }));
   }
   function flushPendingUjuLine(): void {
@@ -824,9 +861,30 @@ export function startGame(root: HTMLElement): void {
     } else if (!isVoiceSpeaking()) {
       const { line } = pendingUjuLine;
       pendingUjuLine = null;
-      speakVoice('Uju', line, { who: 'uju', priority: true });
+      speakVoice('Uju', line, { who: 'uju', priority: true, onStart: () => hud.showBoostReaction(line) });
       if (import.meta.env.DEV) console.info('[uju-turbo] queued line played', line);
     }
+  }
+
+  /** Preload (fetch + decode) the voice clips the player is about to need, so bubble and voice start together. */
+  function warmVoicesAhead(z: number): void {
+    const wall = performance.now() / 1000;
+    if (wall - voiceWarmAt < 1) return;
+    voiceWarmAt = wall;
+    for (const dz of [0, 150, 320, 520, 800]) {
+      const l = lineAt(Math.min(z + dz, DAKAR_Z));
+      preloadVoiceLine(l.who === 'uju' ? 'Uju' : l.who === 'chidima' ? 'Chidima' : 'Roadside', l.local, { who: l.who, secondaryText: l.en });
+    }
+    for (const beat of ROUTE_BEATS) {
+      if (beat.z > z - 10 && beat.z < z + 900) preloadVoiceLine(beat.who, beat.text);
+    }
+  }
+  function warmVoicesAtStart(): void {
+    preloadVoiceLine('Uncle Bayo', 'Go well from Lagos to Dakar. Fill on Badagry road; a man with no desk is not the border.');
+    for (const l of UJU_BOOST_LINES) preloadVoiceLine('Uju', l, { who: 'uju' });
+    preloadVoiceLine('Uju', 'We are waving back to the crowd! Twenty dollars added for our trip!', { who: 'uju' });
+    preloadVoiceLine('Chidima', 'Hey friends! Twenty dollars added to keep Chidima rolling to Dakar!', { who: 'chidima' });
+    warmVoicesAhead(LAGOS_START_Z);
   }
 
   // Adaptive resolution: if the frame rate stays under ~40 fps for 2 s, drop pixel ratio a step (floor 1x);
@@ -860,6 +918,7 @@ export function startGame(root: HTMLElement): void {
     governResolution(dt);
     time += dt;
     flushPendingUjuLine();
+    if (mode === 'drive') warmVoicesAhead(body.z);
     fuelSnooze = Math.max(0, fuelSnooze - dt);
     impactCooldown = Math.max(0, impactCooldown - dt);
     fatigueZeroCooldown = Math.max(0, fatigueZeroCooldown - dt);
@@ -2024,36 +2083,7 @@ export function startGame(root: HTMLElement): void {
   }
 
   function speakBeats(): void {
-    const beats: { id: string; z: number; who: string; text: string }[] = [
-      { id: 'surulere', z: 90, who: 'Uju', text: 'Chidima, hold our lane steady—let the yellow Danfo buses pass clean.' },
-      { id: 'pump', z: 615, who: 'Chidima', text: 'Green petrol canopy ahead on Badagry road—₦1,100 a litre if we want to top up.' },
-      { id: 'bridge', z: 1000, who: 'Uju', text: 'Crossing the creek bridge now! Seme border and Benin Republic ahead.' },
-      { id: 'papers', z: 1660, who: 'Chidima', text: 'Yellow-fever card and ECOWAS passports ready—Seme Customs ahead!' },
-      { id: 'night', z: NIGHT_Z + 8, who: 'Uju', text: 'Floodlights on the Seme frontier approach. Keep it steady to the barrier.' },
-      {
-        id: 'benin-murals',
-        z: 2045,
-        who: 'Chidima',
-        text: 'Look right—Benin’s Marina Boulev’art & Mur du Patrimoine murals, and the Atlantic beach on our left!',
-      },
-      {
-        id: 'ouidah-arch',
-        z: 2845,
-        who: 'Uju',
-        text: 'Route des Pêches! That’s Ouidah’s Porte du Non-Retour arch right by the Atlantic surf.',
-      },
-      {
-        id: 'togo-coast',
-        z: TOGO_Z + 35,
-        who: 'Chidima',
-        text: 'Hillacondji to Aného & Lomé—golden beaches and crashing Atlantic waves on our left, Lake Togo lagoon on our right!',
-      },
-      { id: 'lome-pass', z: LOME_Z, who: 'Uju', text: 'Lomé behind us! Now north to Burkina Faso and west across West Africa.' },
-      { id: 'accra-arch', z: 6620, who: 'Chidima', text: 'Sea air on the Accra road. Watch the fuel gauge before Elubo.' },
-      { id: 'fouta', z: GUINEA_Z + 90, who: 'Uju', text: 'Fouta Djallon hills! Steep climbs through Guinea toward Mali.' },
-      { id: 'corniche', z: 14120, who: 'Chidima', text: 'The Atlantic on our left—Dakar Corniche is right ahead!' },
-    ];
-    for (const beat of beats) {
+    for (const beat of ROUTE_BEATS) {
       if (!said.has(beat.id) && body.z > beat.z) {
         said.add(beat.id);
         hud.toast(beat.who, beat.text);
