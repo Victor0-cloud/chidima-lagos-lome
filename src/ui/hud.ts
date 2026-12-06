@@ -1619,8 +1619,9 @@ export function mountHud(root: HTMLElement): Hud {
     showSub: (local, english, who) => {
       const key = `${local}|${english}|${who ?? ''}`;
       if (key === lastSubKey) return;
-      lastSubKey = key;
+      // A toast is on screen: don't mark this line as shown, so it still plays once the toast ends (if we're still in its zone).
       if (performance.now() < toastActiveUntil) return;
+      lastSubKey = key;
       const speakerLabel = who === 'uju' ? 'Uju' : who === 'chidima' ? 'Chidima' : 'Roadside';
       showPeekBubble(
         speakerLabel,

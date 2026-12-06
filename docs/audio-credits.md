@@ -32,3 +32,7 @@ Traffic buses and cars are ports of Ride Danfo's `play.html` vehicle models (alr
 ## MP3 twins (fix/audio)
 
 Every `.ogg` above also ships as an `.mp3` of the same name (ffmpeg libmp3lame, 128 kbps, same licences/credits). The game uses the `.mp3` only when the browser cannot decode Ogg Vorbis.
+
+## Uju's Turbo/Nitro cheer clips
+
+`public/audio/voices/{33cffb918efd,c2ad7b7b560c,3e72a7101ff9,50c69327f4b2}.mp3` are Uju's four boost lines, generated with Microsoft Edge neural TTS (`en-NG-EzinneNeural`, the same voice as Uju's other clips) by `tools/gen_uju_boost_voice.py`, and mapped in `src/audio/voice-map-extra.ts`.

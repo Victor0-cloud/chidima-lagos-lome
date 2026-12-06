@@ -30,3 +30,22 @@ describe('voice files (unchanged since 4dbb99b)', () => {
     expect(missing).toEqual([]);
   });
 });
+
+import { normalizeSpeechKey, resolveVoiceCast } from '../src/audio/voice';
+import { VOICE_MANIFEST_EXTRA } from '../src/audio/voice-map-extra';
+import { BOOST_VOICE_COOLDOWN_SEC, UJU_BOOST_LINES } from '../src/world/boosters';
+
+describe("Uju's Turbo/Nitro cheer clips", () => {
+  it('every UJU_BOOST_LINES entry resolves to a voice clip that exists on disk', () => {
+    for (const line of UJU_BOOST_LINES) {
+      const key = `${resolveVoiceCast('Uju', 'uju')}|${normalizeSpeechKey(line)}`;
+      const files = VOICE_MANIFEST_EXTRA[key] ?? (VOICE_MANIFEST as Record<string, string | string[]>)[key];
+      expect(files, `no clip for "${line}" (${key})`).toBeTruthy();
+      for (const f of Array.isArray(files) ? files : [files as string]) expect(VOICE_FILES).toContain(f);
+    }
+  });
+  it('cheer cooldown stays in the 6-10 s range', () => {
+    expect(BOOST_VOICE_COOLDOWN_SEC).toBeGreaterThanOrEqual(6);
+    expect(BOOST_VOICE_COOLDOWN_SEC).toBeLessThanOrEqual(10);
+  });
+});

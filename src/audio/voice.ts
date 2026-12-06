@@ -8,6 +8,7 @@
  */
 
 import { VOICE_MANIFEST, type VoiceCast } from './voice-map';
+import { VOICE_MANIFEST_EXTRA } from './voice-map-extra';
 import { setMusicDuck } from './music';
 
 const base = import.meta.env.BASE_URL;
@@ -31,7 +32,7 @@ export function normalizeSpeechKey(raw: string): string {
 const CAST_LINE_LOOKUP = new Map<string, string[]>();
 const TEXT_ONLY_LOOKUP = new Map<string, string[]>();
 
-for (const [entryKey, rawFiles] of Object.entries(VOICE_MANIFEST)) {
+for (const [entryKey, rawFiles] of Object.entries({ ...VOICE_MANIFEST, ...VOICE_MANIFEST_EXTRA })) {
   const sep = entryKey.indexOf('|');
   if (sep < 0) continue;
   const cast = entryKey.slice(0, sep) as VoiceCast;
@@ -70,6 +71,9 @@ let activeAudio: HTMLAudioElement | null = null;
 let sequenceToken = 0;
 let lastSpokenKey = '';
 let lastSpokenAt = 0;
+/** One waiting line: a non-priority line that arrives while another is speaking is played right after it, not dropped. */
+let queuedLine: { speaker: string; text: string; options?: SpeakOptions; at: number } | null = null;
+const QUEUE_MAX_AGE_MS = 6000;
 
 export function unlockVoices(): void {
   unlocked = true;
@@ -89,6 +93,7 @@ export function isVoiceSpeaking(): boolean {
 }
 
 export function stopCurrentVoice(): void {
+  queuedLine = null;
   sequenceToken += 1;
   if (activeAudio) {
     activeAudio.pause();
@@ -137,6 +142,7 @@ function playClipChain(files: string[], index: number, token: number): void {
     if (token === sequenceToken) {
       activeAudio = null;
       setMusicDuck(false);
+      flushQueuedLine();
     }
     return;
   }
@@ -151,6 +157,7 @@ function playClipChain(files: string[], index: number, token: number): void {
     } else {
       activeAudio = null;
       setMusicDuck(false);
+      flushQueuedLine();
     }
   };
   audio.onended = advance;
@@ -158,10 +165,19 @@ function playClipChain(files: string[], index: number, token: number): void {
   audio.play().catch(advance);
 }
 
+type SpeakOptions = { who?: 'chidima' | 'uju'; secondaryText?: string; priority?: boolean };
+
+function flushQueuedLine(): void {
+  const q = queuedLine;
+  queuedLine = null;
+  if (!q || performance.now() - q.at > QUEUE_MAX_AGE_MS) return;
+  speakVoice(q.speaker, q.text, { ...q.options, priority: true });
+}
+
 export function speakVoice(
   speaker: string,
   text: string,
-  options?: { who?: 'chidima' | 'uju'; secondaryText?: string; priority?: boolean },
+  options?: SpeakOptions,
 ): void {
   if (!unlocked || voiceMuted || typeof window === 'undefined') return;
 
@@ -173,12 +189,12 @@ export function speakVoice(
   const dedupKey = `${cast}|${normalizeSpeechKey(candidates[0] || text)}`;
   const now = performance.now();
   if (dedupKey === lastSpokenKey && now - lastSpokenAt < 5000) return;
-  if (!options?.priority && activeAudio && !activeAudio.paused && now - lastSpokenAt < 2800) {
-    return;
-  }
-
   const clips = findManifestClips(cast, speaker, candidates);
   if (!clips || !clips.length) return;
+  if (!options?.priority && activeAudio && !activeAudio.paused && now - lastSpokenAt < 2800) {
+    queuedLine = { speaker, text, options, at: now };
+    return;
+  }
 
   lastSpokenKey = dedupKey;
   lastSpokenAt = now;

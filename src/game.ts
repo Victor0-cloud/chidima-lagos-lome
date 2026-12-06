@@ -800,13 +800,33 @@ export function startGame(root: HTMLElement): void {
     persist();
   }
 
+  /**
+   * Uju's cheer on Turbo ON / Nitro pickup.
+   * The synth scream always plays (unless voice is muted) the moment the boost starts; it is never held back by a toast
+   * or by another voice line. The spoken line is queued behind whatever is speaking (e.g. Uncle Bayo's opening) and
+   * played as soon as it finishes, instead of being dropped. One cheer per ~8 s so chained pickups don't spam.
+   */
+  let pendingUjuLine: { line: string; expires: number } | null = null;
   function triggerUjuTurboJoy(): void {
-    const dialogueBusy = hud.isToastBusy() || isVoiceSpeaking();
-    const ujuLine = tryPickUjuBoostLine(boostState, dialogueBusy);
+    const ujuLine = tryPickUjuBoostLine(boostState, false);
     if (!ujuLine) return;
-    if (!isVoiceMuted()) ujuJoyScream();
+    const muted = isVoiceMuted();
+    if (!muted) ujuJoyScream();
     hud.showBoostReaction(ujuLine);
-    speakVoice('Uju', ujuLine, { who: 'uju' });
+    if (isVoiceSpeaking()) pendingUjuLine = { line: ujuLine, expires: time + 6 };
+    else speakVoice('Uju', ujuLine, { who: 'uju', priority: true });
+    if (import.meta.env.DEV) console.info('[uju-turbo]', JSON.stringify({ scream: !muted, line: ujuLine, queued: pendingUjuLine !== null }));
+  }
+  function flushPendingUjuLine(): void {
+    if (!pendingUjuLine) return;
+    if (time > pendingUjuLine.expires) {
+      pendingUjuLine = null;
+    } else if (!isVoiceSpeaking()) {
+      const { line } = pendingUjuLine;
+      pendingUjuLine = null;
+      speakVoice('Uju', line, { who: 'uju', priority: true });
+      if (import.meta.env.DEV) console.info('[uju-turbo] queued line played', line);
+    }
   }
 
   // Adaptive resolution: if the frame rate stays under ~40 fps for 2 s, drop pixel ratio a step (floor 1x);
@@ -839,6 +859,7 @@ export function startGame(root: HTMLElement): void {
   function tick(dt: number): void {
     governResolution(dt);
     time += dt;
+    flushPendingUjuLine();
     fuelSnooze = Math.max(0, fuelSnooze - dt);
     impactCooldown = Math.max(0, impactCooldown - dt);
     fatigueZeroCooldown = Math.max(0, fatigueZeroCooldown - dt);

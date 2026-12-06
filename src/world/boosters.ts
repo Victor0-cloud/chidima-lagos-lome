@@ -6,7 +6,7 @@ import { routePose } from './route';
 export const BOOST_DURATION_SEC = 5;
 export const BOOST_SPEED_MULT = 1.48;
 export const BOOST_ACCEL_MULT = 2.0;
-export const BOOST_VOICE_COOLDOWN_SEC = 5.5;
+export const BOOST_VOICE_COOLDOWN_SEC = 8;
 
 export const UJU_BOOST_LINES = [
   "Woooohoooo! Let's go!",
