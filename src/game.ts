@@ -1248,20 +1248,24 @@ export function startGame(root: HTMLElement): void {
   function warmVoicesAtStart(): void {}
 
   let lastAnnouncedCountry: CountryId = 'nigeria';
+  let activeWelcomeAudio: HTMLAudioElement | null = null;
   function announceCountryArrival(nextCountry: CountryId): void {
     if (nextCountry === lastAnnouncedCountry) return;
     lastAnnouncedCountry = nextCountry;
     const label = `Welcome to ${countryById(nextCountry).name}`;
     hud.pilotNotice(`🌍 ${label}!`, 2600);
-    if (isVoiceMuted() || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    if (isVoiceMuted() || typeof Audio === 'undefined') return;
     try {
-      window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(label);
-      utter.rate = 1.0;
-      utter.pitch = 1.0;
-      window.speechSynthesis.speak(utter);
+      if (activeWelcomeAudio) {
+        activeWelcomeAudio.pause();
+        activeWelcomeAudio = null;
+      }
+      const clip = new Audio(`${import.meta.env.BASE_URL}audio/voices/welcome-${nextCountry}.mp3`);
+      clip.volume = Math.max(0, Math.min(1, getVoiceVolume()));
+      activeWelcomeAudio = clip;
+      void clip.play().catch(() => {});
     } catch {
-      // Ignore if speechSynthesis is blocked or unsupported
+      // Ignore autoplay restrictions before user gesture
     }
   }
 

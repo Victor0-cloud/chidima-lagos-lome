@@ -19,10 +19,15 @@ describe('Quiet narration & brief country arrival announcements', () => {
     expect(gameSrc).not.toContain('preloadVoiceLine(');
   });
 
-  it('announces brief country arrivals and preserves Dakar finale', () => {
+  it('announces brief country arrivals with natural Microsoft en-NG welcome MP3s and preserves Dakar finale', () => {
     const gameSrc = src('game.ts');
     expect(gameSrc).toContain('function announceCountryArrival(');
-    expect(gameSrc).toContain('Welcome to ${countryById(nextCountry).name}');
+    expect(gameSrc).toContain('welcome-${nextCountry}.mp3');
     expect(gameSrc).toContain('function arriveDakar(');
+
+    const welcomeFiles = Object.keys(
+      import.meta.glob('../public/audio/voices/welcome-*.mp3', { query: '?url', import: 'default' }),
+    );
+    expect(welcomeFiles.length).toBe(11);
   });
 });
