@@ -1218,6 +1218,10 @@ export function startGame(root: HTMLElement): void {
     if (mode !== 'card') hud.hideCard();
     victoryOverlay.hide();
     hud.closePadPicker();
+    lastAnnouncedCountry = null;
+    if (mode === 'drive' && !paused) {
+      announceCountryArrival(state.countryId);
+    }
     if (mode === 'drive' && body.z < 25) {
       hud.toast('Uncle Bayo', 'Go well from Lagos to Dakar. Fill on Badagry road; a man with no desk is not the border.');
       said.add('gate');
@@ -1247,7 +1251,7 @@ export function startGame(root: HTMLElement): void {
   function warmVoicesAhead(_z: number): void {}
   function warmVoicesAtStart(): void {}
 
-  let lastAnnouncedCountry: CountryId = 'nigeria';
+  let lastAnnouncedCountry: CountryId | null = null;
   let activeWelcomeAudio: HTMLAudioElement | null = null;
   function announceCountryArrival(nextCountry: CountryId): void {
     if (nextCountry === lastAnnouncedCountry) return;
