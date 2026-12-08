@@ -188,12 +188,11 @@ async function fallbackVisionPlusDallE3(
       prompt: fullPrompt.slice(0, 3800),
       n: 1,
       size: '1024x1024',
-      response_format: 'b64_json',
     }),
   });
 
   const genData = (await genResp.json()) as {
-    data?: Array<{ b64_json?: string }>;
+    data?: Array<{ b64_json?: string; url?: string }>;
     error?: { message?: string };
   };
 
@@ -205,11 +204,21 @@ async function fallbackVisionPlusDallE3(
     };
   }
 
-  const b64 = genData?.data?.[0]?.b64_json;
-  if (!b64) {
-    return { ok: false, status: 502, message: 'No portrait image returned by OpenAI.' };
+  const item = genData?.data?.[0];
+  if (item?.b64_json) {
+    return { ok: true, b64: item.b64_json };
   }
-  return { ok: true, b64 };
+  if (item?.url) {
+    const imgResp = await fetch(item.url);
+    if (!imgResp.ok) {
+      return { ok: false, status: 502, message: 'Failed to download generated portrait.' };
+    }
+    const buf = new Uint8Array(await imgResp.arrayBuffer());
+    let bin = '';
+    for (let i = 0; i < buf.length; i++) bin += String.fromCharCode(buf[i]);
+    return { ok: true, b64: btoa(bin) };
+  }
+  return { ok: false, status: 502, message: 'No portrait image returned by OpenAI.' };
 }
 
 export default async function handler(req: ReqLike, res: ResLike): Promise<void> {
