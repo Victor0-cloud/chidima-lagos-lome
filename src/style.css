@@ -2700,3 +2700,19 @@ h2 { font-size: 21px; margin: 0 0 6px; }
   font-weight: 800;
   cursor: pointer;
 }
+
+/* Main HUD Prominent Selfie Pill */
+.selfie-hud-btn {
+  background: linear-gradient(180deg, #fde047, #f59e0b) !important;
+  color: #1c1203 !important;
+  border-color: #14233b !important;
+  font-weight: 900 !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+@media (max-width: 480px) {
+  .selfie-hud-lbl {
+    display: none;
+  }
+}

@@ -2682,6 +2682,7 @@ export function startGame(root: HTMLElement): void {
       sceneVisual: fanSceneVisual(stop),
       choices: [
         { id: 'pull', label: `🚙 Pull over & meet ${stop.fan}`, hint: `Try ${stop.dish}, music, dance & earn Awareness Points`, tone: 'go' },
+        { id: 'fan-selfie', label: '🤳 Take Roadside Selfie with Crew', hint: `Real camera selfie at ${stop.place}`, tone: 'alt' },
         { id: 'wave', label: '👋 Wave out the window & roll on', tone: 'alt' },
       ],
     });
@@ -2775,6 +2776,12 @@ export function startGame(root: HTMLElement): void {
           id: 'fest-photo',
           label: '📸 Snap RV Camp Group Photo with Fans (+100 ✨)',
           hint: 'Saves snapshot to Travel Memory Album & unlocks Photography Master',
+          tone: 'alt',
+        },
+        {
+          id: 'fest-selfie',
+          label: '🤳 Take Selfie with Chidima & Uju',
+          hint: 'Real camera selfie at Monrovia RV Camp',
           tone: 'alt',
         },
         {
@@ -3043,6 +3050,14 @@ export function startGame(root: HTMLElement): void {
       renderMonroviaHub('Queue cleared cleanly via link! Sponsor perks stayed active and "Monrovia RV Fans" was painted onto Chidima.');
       return;
     }
+    if (id === 'fest-selfie') {
+      void openArSelfieBooth({
+        initialMode: 'both',
+        locationLabel: 'Monrovia Beach RV Camp',
+        countryId: 'liberia',
+      });
+      return;
+    }
     if (id === 'fest-photo') {
       openPhotoStudio({
         countryId: 'liberia',
@@ -3228,7 +3243,12 @@ export function startGame(root: HTMLElement): void {
     }
   }
 
-  async function openArSelfieBooth(): Promise<void> {
+  async function openArSelfieBooth(launchOpts?: {
+    initialMode?: 'both' | 'chidima' | 'uju';
+    locationLabel?: string;
+    countryId?: CountryId;
+    onDone?: () => void;
+  }): Promise<void> {
     if (modal === 'ar-selfie') return;
     const prevModal = modal;
     const prevMode = mode;
@@ -3236,14 +3256,15 @@ export function startGame(root: HTMLElement): void {
     body.speed = 0;
     modal = 'ar-selfie';
     mode = 'card';
-    const activeCountry = state.countryId;
-    const loc = whereLabel();
+    const activeCountry = launchOpts?.countryId ?? state.countryId;
+    const loc = launchOpts?.locationLabel ?? whereLabel();
 
     const { ArSelfieController } = await import('./ar/ar-selfie');
     new ArSelfieController({
       locationLabel: loc,
       countryName: countryById(activeCountry).name,
       qualityTier: graphicsQuality,
+      initialMode: launchOpts?.initialMode ?? 'both',
       onShutterSound: () => shutterSound(),
       onSaveToAlbum: (compactDataUrl) => {
         TravelMemoryManager.save(festival, {
@@ -3265,6 +3286,7 @@ export function startGame(root: HTMLElement): void {
         modal = prevModal;
         mode = prevMode;
         body.speed = prevSpeed;
+        launchOpts?.onDone?.();
       },
     });
   }
@@ -3444,6 +3466,15 @@ export function startGame(root: HTMLElement): void {
       takePhotoSnapshot();
       return;
     }
+    if (id === 'photo-selfie-both' || id === 'photo-selfie-chidima' || id === 'photo-selfie-uju') {
+      const targetMode = id === 'photo-selfie-chidima' ? 'chidima' : id === 'photo-selfie-uju' ? 'uju' : 'both';
+      void openArSelfieBooth({
+        initialMode: targetMode,
+        locationLabel: photoSession.landmark,
+        countryId: photoSession.countryId,
+      });
+      return;
+    }
     if (id === 'photo-countdown') {
       window.clearInterval(photoCountdownTimer);
       photoSession.countdownSec = 3;
@@ -3563,6 +3594,14 @@ export function startGame(root: HTMLElement): void {
       openPhotoStudioForCurrentSpot();
       return;
     }
+    if (id === 'ouaga-selfie') {
+      void openArSelfieBooth({
+        initialMode: 'both',
+        locationLabel: 'Monument aux Héros Nationaux · Ouagadougou',
+        countryId: 'burkina',
+      });
+      return;
+    }
     if (id === 'ouaga-album') {
       openAlbumAndLeaderboard('ouaga');
       return;
@@ -3631,6 +3670,14 @@ export function startGame(root: HTMLElement): void {
   function pickJamestown(id: string): void {
     if (id === 'jt-photo') {
       openPhotoStudioForCurrentSpot();
+      return;
+    }
+    if (id === 'jt-selfie') {
+      void openArSelfieBooth({
+        initialMode: 'both',
+        locationLabel: 'James Fort & Jamestown Lighthouse · Accra',
+        countryId: 'ghana',
+      });
       return;
     }
     if (id === 'jt-album') {
@@ -3703,6 +3750,14 @@ export function startGame(root: HTMLElement): void {
     if (!beachState) beachState = BeachActivityManager.create(!!state.inventory?.sunsetCollectible);
     if (id === 'bassam-photo') {
       openPhotoStudioForCurrentSpot();
+      return;
+    }
+    if (id === 'bassam-selfie') {
+      void openArSelfieBooth({
+        initialMode: 'both',
+        locationLabel: 'Assoyam Beach · Grand-Bassam',
+        countryId: 'cote',
+      });
       return;
     }
     if (id === 'bassam-album') {
@@ -3808,6 +3863,13 @@ export function startGame(root: HTMLElement): void {
   }
 
   function pickAlbum(id: string): void {
+    if (id === 'album-selfie') {
+      void openArSelfieBooth({
+        initialMode: 'both',
+        onDone: () => showScenarioCard(buildAlbumCard(state, festival, raised, albumFilter, modalReturnTarget)),
+      });
+      return;
+    }
     if (id === 'album-use-supplies') {
       const inv = state.inventory ?? freshInventory();
       if (inv.vehicleSupplies > 0) {
@@ -4107,6 +4169,15 @@ export function startGame(root: HTMLElement): void {
   function pickTrip(id: string): void {
     if (id === 'wave') return waveOn();
     if (id === 'pull') return openActivities();
+    if (id === 'fan-selfie') {
+      const stop = fan?.stop;
+      void openArSelfieBooth({
+        initialMode: 'both',
+        locationLabel: stop ? `${stop.place} · ${stop.landmark}` : whereLabel(),
+        countryId: stop?.leg ?? state.countryId,
+      });
+      return;
+    }
     if (id === 'fan-swap') {
       const res = applySwap(state.crew, 'rest');
       state.crew = res.crew;

@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { computeCoverCrop, computeJointPlacementOffset } from '../src/ar/ar-selfie';
+import { freshState } from '../src/core/economy';
+import { createFestivalProgress } from '../src/festival/monrovia-festival';
+import {
+  buildAlbumCard,
+  buildBassamCard,
+  buildJamestownCard,
+  buildOuagaHubCard,
+  buildPhotoStudioCard,
+} from '../src/game-expansion';
 import { createSnapChidima, createSnapUju } from '../src/photo/snap-characters';
 
 describe('AR Selfie Booth helpers & character rigs', () => {
@@ -63,5 +72,56 @@ describe('AR Selfie Booth helpers & character rigs', () => {
     } finally {
       (globalThis as unknown as { document: unknown }).document = prevDoc;
     }
+  });
+
+  it('surfaces Universal Selfie choices in Camera Studio, Memory Album, and every landmark hub', () => {
+    const state = freshState();
+    const prog = createFestivalProgress();
+
+    const studio = buildPhotoStudioCard(
+      {
+        countryId: 'nigeria',
+        city: 'Lagos',
+        landmark: 'Third Mainland Bridge',
+        activity: 'Roadside Snapshot',
+        characters: 'Chidima & Uju',
+        caption: 'Cruise photo',
+        achievementTitle: 'Photography Master',
+        angle: 'hero-joint',
+        landmarkSide: 1,
+        allowedAngles: ['hero-joint'],
+        returnTarget: 'drive',
+        previewDataUrl: '',
+        countdownSec: null,
+        shotCount: 0,
+      },
+      state,
+      prog,
+    );
+    expect(studio.choices.map((c) => c.id)).toEqual(
+      expect.arrayContaining([
+        'photo-shutter',
+        'photo-selfie-both',
+        'photo-selfie-chidima',
+        'photo-selfie-uju',
+      ]),
+    );
+
+    const ouaga = buildOuagaHubCard(state, prog, 0, false, null, '');
+    expect(ouaga.choices.some((c) => c.id === 'ouaga-selfie')).toBe(true);
+
+    const jt = buildJamestownCard(state, prog, null, '');
+    expect(jt.choices.some((c) => c.id === 'jt-selfie')).toBe(true);
+
+    const bassam = buildBassamCard(
+      state,
+      prog,
+      { sunsetEnabled: false, sunsetCollectibleClaimed: false, horsesRidden: false, mealEnjoyed: null, lastBanner: '' },
+      '',
+    );
+    expect(bassam.choices.some((c) => c.id === 'bassam-selfie')).toBe(true);
+
+    const album = buildAlbumCard(state, prog, { cancer: 400, autism: 400 }, 'all', 'drive');
+    expect(album.choices.some((c) => c.id === 'album-selfie')).toBe(true);
   });
 });

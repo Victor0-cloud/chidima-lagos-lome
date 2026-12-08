@@ -712,6 +712,9 @@ export function mountHud(root: HTMLElement): Hud {
               </svg>
               <span class="music-hud-lbl" id="music-hud-lbl">Music</span>
             </button>
+            <button type="button" class="pill-btn selfie-hud-btn" id="btn-selfie-hud" aria-label="Take a Selfie with Chidima and Uju" title="Selfie with Chidima &amp; Uju">
+              <span aria-hidden="true">🤳</span><span class="selfie-hud-lbl">Selfie</span>
+            </button>
             <button type="button" class="pill-btn menu-hud-btn" id="btn-menu" aria-label="Open Game Menu and Settings" aria-expanded="false" aria-controls="settings-drawer" title="Menu &amp; Settings">
               <span aria-hidden="true">⚙️</span><span class="menu-hud-lbl">Menu</span>
             </button>
@@ -1508,6 +1511,10 @@ export function mountHud(root: HTMLElement): Hud {
     onCameraOpen();
   });
   root.querySelector('#btn-ar-selfie-top')!.addEventListener('click', () => {
+    closeMenu();
+    onArSelfieOpen();
+  });
+  root.querySelector('#btn-selfie-hud')?.addEventListener('click', () => {
     closeMenu();
     onArSelfieOpen();
   });

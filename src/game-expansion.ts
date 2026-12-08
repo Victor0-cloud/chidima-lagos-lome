@@ -27,8 +27,11 @@ export function buildPhotoStudioCard(session: PhotoSession, state: GameState, pr
   if (session.countdownSec === null) {
     if (!session.previewDataUrl) {
       choices.push(
-        { id: 'photo-shutter', label: '📸 Snap Photo Now!', hint: `Angle: ${angleDef.label}`, tone: 'go' },
+        { id: 'photo-shutter', label: '📸 Take Normal Photograph', hint: `Angle: ${angleDef.label}`, tone: 'go' },
         { id: 'photo-countdown', label: '⏱️ 3-2-1 Countdown Snap', hint: 'Chidima & Uju pose on cue', tone: 'alt' },
+        { id: 'photo-selfie-both', label: '🤳 Selfie with Both (Chidima & Uju)', hint: 'Live camera + 3D Chidima & Uju', tone: 'go' },
+        { id: 'photo-selfie-chidima', label: '🤳 Selfie with Chidima', hint: 'Live camera + 3D Chidima', tone: 'alt' },
+        { id: 'photo-selfie-uju', label: '🤳 Selfie with Uju', hint: 'Live camera + 3D Uju', tone: 'alt' },
       );
     } else {
       choices.push(
@@ -108,8 +111,14 @@ export function buildOuagaHubCard(
         {
           id: 'ouaga-photo',
           label: '📸 Monument & SUV Photography Studio',
-          hint: 'Joint photo with Monument aux Héros Nationaux & Chidima SUV',
+          hint: 'Normal photo or Selfie with Monument aux Héros Nationaux',
           tone: 'go',
+        },
+        {
+          id: 'ouaga-selfie',
+          label: '🤳 Take Selfie with Chidima & Uju',
+          hint: 'Real camera selfie at Ouagadougou Plaza',
+          tone: 'alt',
         },
         { id: 'ouaga-album', label: '🏆 View Travel Album & Inventory', tone: 'alt' },
         { id: 'ouaga-drive', label: '🚙 Continue South Toward Paga & Ghana ▶︎', tone: 'alt' },
@@ -179,8 +188,14 @@ export function buildJamestownCard(
         {
           id: 'jt-photo',
           label: '📸 Photograph Crew at James Fort & Lighthouse',
-          hint: 'Chidima & Uju together, beside SUV, and landmark panorama',
+          hint: 'Normal photo or Selfie at James Fort & Lighthouse',
           tone: 'go',
+        },
+        {
+          id: 'jt-selfie',
+          label: '🤳 Take Selfie with Chidima & Uju',
+          hint: 'Real camera selfie at Jamestown Accra',
+          tone: 'alt',
         },
         {
           id: 'jt-trivia-history',
@@ -285,8 +300,14 @@ export function buildBassamCard(
       {
         id: 'bassam-photo',
         label: '📸 Seaside Photography Studio (Crew, Ocean, Dining, Horses, Sunset)',
-        hint: 'Unlocks SEASIDE PHOTOGRAPHER & saves to Travel Memory Album',
+        hint: 'Normal photo or Selfie · saves to Travel Memory Album',
         tone: 'go',
+      },
+      {
+        id: 'bassam-selfie',
+        label: '🤳 Take Beach Selfie with Chidima & Uju',
+        hint: 'Real camera selfie at Grand-Bassam Beach',
+        tone: 'alt',
       },
       {
         id: 'bassam-sunset',
@@ -388,6 +409,7 @@ export function buildAlbumCard(
             : returnTo === 'dakar'
               ? '🎉 Back to Dakar Victory'
               : '🚙 Back to Road ▶︎';
+  choices.push({ id: 'album-selfie', label: '🤳 Take New Selfie with Chidima & Uju', tone: 'go' });
   choices.push({ id: 'album-close', label: backLabel, tone: 'go' });
 
   void FESTIVAL_POINTS;

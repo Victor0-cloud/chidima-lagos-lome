@@ -9,6 +9,8 @@ export interface ArSelfieOptions {
   locationLabel: string;
   countryName: string;
   qualityTier: ArQualityTier;
+  initialMode?: ArCharacterMode;
+  initialWatermark?: boolean;
   onShutterSound?: () => void;
   onSaveToAlbum: (compactDataUrl: string) => void;
   onClose: () => void;
@@ -77,6 +79,7 @@ export function composeSelfieFrame(opts: {
   height: number;
   mirrorVideo: boolean;
   locationLabel?: string;
+  includeWatermark?: boolean;
 }): HTMLCanvasElement {
   const w = Math.max(2, Math.round(opts.width));
   const h = Math.max(2, Math.round(opts.height));
@@ -98,18 +101,20 @@ export function composeSelfieFrame(opts: {
   // Draw the 3D characters over the real-world camera image (not mirrored so poses/hands stay natural)
   ctx.drawImage(opts.webglCanvas, 0, 0, w, h);
 
-  // Subtle Ride Chidima keepsake watermark
-  const stamp = opts.locationLabel ? `Ride Chidima · ${opts.locationLabel}` : 'Ride Chidima';
-  ctx.save();
-  const fontSize = Math.max(13, Math.round(Math.min(w, h) * 0.026));
-  ctx.font = `700 ${fontSize}px system-ui, -apple-system, sans-serif`;
-  ctx.textAlign = 'right';
-  ctx.textBaseline = 'bottom';
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
-  ctx.fillText(stamp, w - 16 + 1, h - 14 + 1);
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
-  ctx.fillText(stamp, w - 16, h - 14);
-  ctx.restore();
+  // Optional Ride Chidima keepsake watermark
+  if (opts.includeWatermark !== false) {
+    const stamp = opts.locationLabel ? `Ride Chidima · ${opts.locationLabel}` : 'Ride Chidima';
+    ctx.save();
+    const fontSize = Math.max(13, Math.round(Math.min(w, h) * 0.026));
+    ctx.font = `700 ${fontSize}px system-ui, -apple-system, sans-serif`;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'bottom';
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+    ctx.fillText(stamp, w - 16 + 1, h - 14 + 1);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+    ctx.fillText(stamp, w - 16, h - 14);
+    ctx.restore();
+  }
 
   return out;
 }
@@ -189,6 +194,7 @@ export class ArSelfieController {
   private ujuGroup: THREE.Group | null = null;
 
   private charMode: ArCharacterMode = 'both';
+  private includeWatermark = true;
   private poseId: ArPoseId = 'wave';
   private rigOffsetX = 0;
   private rigOffsetY = -0.82;
@@ -211,6 +217,8 @@ export class ArSelfieController {
 
   constructor(opts: ArSelfieOptions) {
     this.opts = opts;
+    this.charMode = opts.initialMode ?? 'both';
+    this.includeWatermark = opts.initialWatermark ?? true;
     this.overlay = this.buildOverlay();
     this.stageEl = this.overlay.querySelector('#ar-stage')!;
     this.videoEl = this.overlay.querySelector('#ar-video')!;
@@ -273,9 +281,9 @@ export class ArSelfieController {
 
           <div class="ar-pill-row">
             <div class="ar-seg-group" role="group" aria-label="Character selection">
-              <button type="button" class="ar-seg on" data-char="both">Both</button>
-              <button type="button" class="ar-seg" data-char="chidima">Chidima</button>
-              <button type="button" class="ar-seg" data-char="uju">Uju</button>
+              <button type="button" class="ar-seg${this.charMode === 'both' ? ' on' : ''}" data-char="both">Both</button>
+              <button type="button" class="ar-seg${this.charMode === 'chidima' ? ' on' : ''}" data-char="chidima">Chidima</button>
+              <button type="button" class="ar-seg${this.charMode === 'uju' ? ' on' : ''}" data-char="uju">Uju</button>
             </div>
             <div class="ar-seg-group" role="group" aria-label="Character pose">
               <button type="button" class="ar-seg on" data-pose="wave">👋 Wave</button>
@@ -283,6 +291,7 @@ export class ArSelfieController {
               <button type="button" class="ar-seg" data-pose="cheer">🎉 Cheer</button>
               <button type="button" class="ar-seg" data-pose="hero">⭐ Hero</button>
             </div>
+            <button type="button" id="ar-btn-watermark" class="ar-mini-btn" aria-pressed="${this.includeWatermark ? 'true' : 'false'}">🏷️ Watermark: ${this.includeWatermark ? 'ON' : 'OFF'}</button>
           </div>
 
           <div class="ar-sliders-row">
@@ -622,6 +631,7 @@ export class ArSelfieController {
       height: rect.height || window.innerHeight,
       mirrorVideo: this.facingMode === 'user',
       locationLabel: this.opts.locationLabel || this.opts.countryName,
+      includeWatermark: this.includeWatermark,
     });
 
     this.lastCapturedFullUrl = outCanvas.toDataURL('image/jpeg', 0.88);
@@ -695,6 +705,14 @@ export class ArSelfieController {
     this.saveBtn.addEventListener('click', () => void this.saveToAlbum());
     this.overlay.querySelector('#ar-btn-download')?.addEventListener('click', () => this.downloadShot());
     this.shareBtn.addEventListener('click', () => void this.shareShot());
+
+    // Optional Ride Chidima watermark toggle
+    const wmBtn = this.overlay.querySelector<HTMLButtonElement>('#ar-btn-watermark');
+    wmBtn?.addEventListener('click', () => {
+      this.includeWatermark = !this.includeWatermark;
+      wmBtn.textContent = `🏷️ Watermark: ${this.includeWatermark ? 'ON' : 'OFF'}`;
+      wmBtn.setAttribute('aria-pressed', this.includeWatermark ? 'true' : 'false');
+    });
 
     // Character selector
     this.overlay.querySelectorAll<HTMLButtonElement>('[data-char]').forEach((btn) => {
