@@ -2071,13 +2071,17 @@ h2 { font-size: 21px; margin: 0 0 6px; }
   #btn-selfie-hud,
   #btn-menu,
   #btn-charity-pill {
+    min-width: 36px;
     width: 38px;
-    height: 42px;
+    min-height: 40px;
+    height: 40px;
     padding: 0;
     justify-content: center;
   }
   #m-fuel, #btn-coins {
-    height: 42px;
+    min-width: 36px;
+    min-height: 40px;
+    height: 40px;
     padding: 0 6px;
     font-size: 10.5px;
   }
