@@ -172,7 +172,7 @@ export function renderBrandedTravelPoster(
 
   ctx.fillStyle = '#ffffff';
   ctx.font = `800 ${subSize}px system-ui, -apple-system, sans-serif`;
-  ctx.fillText('LAGOS TO DAKAR · WEST AFRICA EXPEDITION', sidePad + 5, 18 + titleSize + 3);
+  ctx.fillText('LAGOS TO DAKAR – WEST AFRICA EXPEDITION', sidePad + 5, 18 + titleSize + 3);
 
   // Stylized Ride Chima Orange SUV badge on top-right
   const carW = Math.max(54, Math.round(topBand * 0.85));
@@ -341,7 +341,14 @@ export class ArSelfieController {
   private startTime = performance.now();
   private lastBrandedUrl = '';
   private lastOriginalUrl = '';
-  private exportMode: 'branded' | 'original' = 'branded';
+  private lastCleanCameraUrl = '';
+  private lastCartoonUrl = '';
+  private lastGroupUrl = '';
+  private exportMode: 'branded' | 'original' | 'cartoon' | 'group' = 'branded';
+  private aiCompanion: 'both' | 'chidima' | 'uju' = 'both';
+  private aiComposition: 'standing' | 'selfie' | 'celebration' | 'travel' = 'standing';
+  private aiConsentGiven = false;
+  private aiConverting = false;
   private savedCurrentShot = false;
 
   // Pointer drag & pinch state
@@ -453,13 +460,36 @@ export class ArSelfieController {
         <div id="ar-preview-panel" class="ar-preview-panel hidden">
           <div class="ar-preview-card">
             <div class="ar-preview-top">
-              <span class="ar-preview-title">📸 Photo Ready</span>
+              <span class="ar-preview-title">📸 Selfie Studio Preview</span>
               <button type="button" id="ar-btn-preview-back" class="ar-close-btn">← BACK TO GAME</button>
             </div>
-            <div class="ar-export-tabs" role="group" aria-label="Photo export style">
-              <button type="button" class="ar-export-tab on" data-export="branded">🎨 Branded Photo (Default)</button>
+            <div class="ar-export-tabs four" role="group" aria-label="Photo export style">
+              <button type="button" class="ar-export-tab on" data-export="branded">🎨 Branded Photo</button>
               <button type="button" class="ar-export-tab" data-export="original">📷 Original Photo</button>
+              <button type="button" class="ar-export-tab" data-export="cartoon">✨ 2D Portrait</button>
+              <button type="button" class="ar-export-tab" data-export="group">🤝 2D Group</button>
             </div>
+
+            <div id="ar-ai-panel" class="ar-ai-panel hidden">
+              <div class="ar-ai-row" id="ar-ai-comp-row">
+                <button type="button" class="ar-mini-btn on" data-comp="standing">Standing</button>
+                <button type="button" class="ar-mini-btn" data-comp="selfie">Selfie</button>
+                <button type="button" class="ar-mini-btn" data-comp="celebration">Celebrate</button>
+                <button type="button" class="ar-mini-btn" data-comp="travel">Travel</button>
+              </div>
+              <div class="ar-ai-row hidden" id="ar-ai-companion-row">
+                <button type="button" class="ar-mini-btn on" data-ai-char="both">With Both</button>
+                <button type="button" class="ar-mini-btn" data-ai-char="chidima">Chidima</button>
+                <button type="button" class="ar-mini-btn" data-ai-char="uju">Uju</button>
+              </div>
+              <div id="ar-ai-consent" class="ar-ai-consent hidden">
+                <span>🔒 Convert your photo once with AI? Original photo stays safe and is never stored.</span>
+                <button type="button" id="ar-btn-ai-consent" class="ar-btn primary">✅ Allow &amp; Convert</button>
+              </div>
+              <div id="ar-ai-status" class="ar-ai-status hidden"></div>
+              <button type="button" id="ar-btn-ai-regen" class="ar-mini-btn hidden">🔁 Regenerate 2D Illustration</button>
+            </div>
+
             <img id="ar-preview-img" alt="AR Selfie preview with Chidima and Uju" />
             <div class="ar-preview-actions">
               <button type="button" id="ar-btn-retake" class="ar-btn ghost">🔄 RETAKE PHOTO</button>
@@ -783,8 +813,26 @@ export class ArSelfieController {
       locationLabel: this.opts.locationLabel || this.opts.countryName,
     });
 
+    // Clean camera-only snapshot (no 3D overlay) so AI 2D conversion reads the real player clearly
+    const cleanBlankWebgl = document.createElement('canvas');
+    cleanBlankWebgl.width = 2;
+    cleanBlankWebgl.height = 2;
+    const cleanCameraCanvas = composeSelfieFrame({
+      video: this.videoEl,
+      videoWidth: this.videoEl.videoWidth,
+      videoHeight: this.videoEl.videoHeight,
+      webglCanvas: cleanBlankWebgl,
+      width: rect.width || window.innerWidth,
+      height: rect.height || window.innerHeight,
+      mirrorVideo: this.facingMode === 'user',
+      includeWatermark: false,
+    });
+
     this.lastOriginalUrl = originalCanvas.toDataURL('image/jpeg', 0.9);
     this.lastBrandedUrl = brandedCanvas.toDataURL('image/jpeg', 0.9);
+    this.lastCleanCameraUrl = cleanCameraCanvas.toDataURL('image/jpeg', 0.9);
+    this.lastCartoonUrl = '';
+    this.lastGroupUrl = '';
     this.exportMode = this.includeWatermark ? 'branded' : 'original';
     this.savedCurrentShot = false;
     this.saveBtn.disabled = false;
@@ -796,7 +844,10 @@ export class ArSelfieController {
   }
 
   private activeExportUrl(): string {
-    return this.exportMode === 'original' ? this.lastOriginalUrl : this.lastBrandedUrl;
+    if (this.exportMode === 'original') return this.lastOriginalUrl;
+    if (this.exportMode === 'cartoon') return this.lastCartoonUrl || this.lastBrandedUrl;
+    if (this.exportMode === 'group') return this.lastGroupUrl || this.lastBrandedUrl;
+    return this.lastBrandedUrl;
   }
 
   private syncExportPreview(): void {
@@ -804,6 +855,79 @@ export class ArSelfieController {
     this.overlay.querySelectorAll<HTMLButtonElement>('[data-export]').forEach((b) => {
       b.classList.toggle('on', b.dataset.export === this.exportMode);
     });
+
+    const aiPanel = this.overlay.querySelector('#ar-ai-panel');
+    const compRow = this.overlay.querySelector('#ar-ai-companion-row');
+    const consentEl = this.overlay.querySelector('#ar-ai-consent');
+    const statusEl = this.overlay.querySelector('#ar-ai-status');
+    const regenBtn = this.overlay.querySelector('#ar-btn-ai-regen');
+
+    const isAi = this.exportMode === 'cartoon' || this.exportMode === 'group';
+    aiPanel?.classList.toggle('hidden', !isAi);
+    compRow?.classList.toggle('hidden', this.exportMode !== 'group');
+
+    if (isAi) {
+      const hasResult = this.exportMode === 'cartoon' ? !!this.lastCartoonUrl : !!this.lastGroupUrl;
+      consentEl?.classList.toggle('hidden', this.aiConsentGiven || this.aiConverting);
+      regenBtn?.classList.toggle('hidden', !hasResult || this.aiConverting);
+      if (!this.aiConverting && hasResult) {
+        statusEl?.classList.add('hidden');
+      }
+    }
+  }
+
+  private async runAiPortraitConversion(force = false): Promise<void> {
+    if (this.aiConverting || !this.lastCleanCameraUrl) return;
+    if (!this.aiConsentGiven) {
+      this.syncExportPreview();
+      return;
+    }
+    const aiMode = this.exportMode === 'group' ? 'group' : 'cartoon';
+    if (!force && ((aiMode === 'cartoon' && this.lastCartoonUrl) || (aiMode === 'group' && this.lastGroupUrl))) {
+      this.syncExportPreview();
+      return;
+    }
+
+    const statusEl = this.overlay.querySelector('#ar-ai-status') as HTMLElement | null;
+    this.aiConverting = true;
+    this.syncExportPreview();
+    if (statusEl) {
+      statusEl.className = 'ar-ai-status loading';
+      statusEl.textContent =
+        aiMode === 'group'
+          ? '⏳ Illustrating you alongside Chidima & Uju (6–12s)...'
+          : '⏳ Converting your photo into a 2D cartoon portrait...';
+      statusEl.classList.remove('hidden');
+    }
+
+    try {
+      const { convertPlayerPortrait } = await import('./portrait-converter');
+      const res = await convertPlayerPortrait({
+        sourceDataUrl: this.lastCleanCameraUrl,
+        mode: aiMode,
+        companion: this.aiCompanion,
+        composition: this.aiComposition,
+        locationLabel: this.opts.locationLabel || this.opts.countryName,
+      });
+      if (aiMode === 'group') this.lastGroupUrl = res.brandedPosterUrl;
+      else this.lastCartoonUrl = res.brandedPosterUrl;
+      if (statusEl) statusEl.classList.add('hidden');
+    } catch (err) {
+      if (statusEl) {
+        statusEl.className = 'ar-ai-status err';
+        statusEl.textContent =
+          err instanceof Error
+            ? `${err.message} (Your Original & Branded photos remain ready.)`
+            : 'Conversion failed. Original & Branded photos remain ready.';
+        statusEl.classList.remove('hidden');
+      }
+    } finally {
+      this.aiConverting = false;
+      this.savedCurrentShot = false;
+      this.saveBtn.disabled = false;
+      this.saveBtn.textContent = '💾 SAVE PHOTO';
+      this.syncExportPreview();
+    }
   }
 
   private async saveToAlbum(): Promise<void> {
@@ -863,11 +987,42 @@ export class ArSelfieController {
 
     this.overlay.querySelectorAll<HTMLButtonElement>('[data-export]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        this.exportMode = btn.dataset.export === 'original' ? 'original' : 'branded';
+        const nextMode = btn.dataset.export;
+        this.exportMode =
+          nextMode === 'original' || nextMode === 'cartoon' || nextMode === 'group' ? nextMode : 'branded';
         this.savedCurrentShot = false;
         this.saveBtn.disabled = false;
         this.saveBtn.textContent = '💾 SAVE PHOTO';
         this.syncExportPreview();
+        if ((this.exportMode === 'cartoon' || this.exportMode === 'group') && this.aiConsentGiven) {
+          void this.runAiPortraitConversion(false);
+        }
+      });
+    });
+
+    this.overlay.querySelector('#ar-btn-ai-consent')?.addEventListener('click', () => {
+      this.aiConsentGiven = true;
+      void this.runAiPortraitConversion(true);
+    });
+
+    this.overlay.querySelector('#ar-btn-ai-regen')?.addEventListener('click', () => {
+      void this.runAiPortraitConversion(true);
+    });
+
+    this.overlay.querySelectorAll<HTMLButtonElement>('[data-comp]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const c = btn.dataset.comp;
+        this.aiComposition =
+          c === 'selfie' || c === 'celebration' || c === 'travel' ? c : 'standing';
+        this.overlay.querySelectorAll('[data-comp]').forEach((b) => b.classList.toggle('on', b === btn));
+      });
+    });
+
+    this.overlay.querySelectorAll<HTMLButtonElement>('[data-ai-char]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const ch = btn.dataset.aiChar;
+        this.aiCompanion = ch === 'chidima' || ch === 'uju' ? ch : 'both';
+        this.overlay.querySelectorAll('[data-ai-char]').forEach((b) => b.classList.toggle('on', b === btn));
       });
     });
     this.overlay.querySelector('#ar-btn-retry')?.addEventListener('click', () => void this.startCamera());
