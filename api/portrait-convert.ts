@@ -88,7 +88,7 @@ async function fetchCharacterRef(hostHeader: string | string[] | undefined, file
 
 async function tryImageEditModel(
   apiKey: string,
-  model: 'gpt-image-1' | 'gpt-image-1-mini',
+  model: 'gpt-image-1.5' | 'gpt-image-1' | 'gpt-image-1-mini',
   prompt: string,
   playerBlob: Blob,
   refBlobs: Array<{ blob: Blob; name: string }>,
@@ -171,54 +171,53 @@ async function fallbackVisionPlusDallE3(
       ? visionData.choices[0].message.content.trim()
       : 'warm smiling person';
 
-  // Step 2: Generate cohesive 2D cartoon portrait or group illustration with dall-e-3
+  // Step 2: Generate cohesive 2D cartoon portrait or group illustration with dall-e-3 or dall-e-2
   const basePrompt = buildPortraitConversionPrompt(params);
   const fullPrompt =
     `Polished 2D animated-film cartoon illustration. Main character description: ${traits}. ` +
     `${basePrompt}`;
 
-  const genResp = await fetch('https://api.openai.com/v1/images/generations', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      model: 'dall-e-3',
-      prompt: fullPrompt.slice(0, 3800),
-      n: 1,
-      size: '1024x1024',
-    }),
-  });
+  for (const genModel of ['dall-e-3', 'dall-e-2'] as const) {
+    const genResp = await fetch('https://api.openai.com/v1/images/generations', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: genModel,
+        prompt: fullPrompt.slice(0, genModel === 'dall-e-2' ? 950 : 3800),
+        n: 1,
+        size: '1024x1024',
+      }),
+    });
 
-  const genData = (await genResp.json()) as {
-    data?: Array<{ b64_json?: string; url?: string }>;
-    error?: { message?: string };
-  };
-
-  if (!genResp.ok) {
-    return {
-      ok: false,
-      status: genResp.status,
-      message: genData?.error?.message || 'OpenAI dall-e-3 portrait generation failed.',
+    const genData = (await genResp.json()) as {
+      data?: Array<{ b64_json?: string; url?: string }>;
+      error?: { message?: string };
     };
+
+    if (!genResp.ok) {
+      const msg = genData?.error?.message || `OpenAI ${genModel} failed.`;
+      if (/does not exist|model_not_found|not verified/i.test(msg) && genModel === 'dall-e-3') {
+        continue;
+      }
+      return { ok: false, status: genResp.status, message: msg };
+    }
+
+    const item = genData?.data?.[0];
+    if (item?.b64_json) return { ok: true, b64: item.b64_json };
+    if (item?.url) {
+      const imgResp = await fetch(item.url);
+      if (!imgResp.ok) return { ok: false, status: 502, message: 'Failed to download generated portrait.' };
+      const buf = new Uint8Array(await imgResp.arrayBuffer());
+      let bin = '';
+      for (let i = 0; i < buf.length; i++) bin += String.fromCharCode(buf[i]);
+      return { ok: true, b64: btoa(bin) };
+    }
   }
 
-  const item = genData?.data?.[0];
-  if (item?.b64_json) {
-    return { ok: true, b64: item.b64_json };
-  }
-  if (item?.url) {
-    const imgResp = await fetch(item.url);
-    if (!imgResp.ok) {
-      return { ok: false, status: 502, message: 'Failed to download generated portrait.' };
-    }
-    const buf = new Uint8Array(await imgResp.arrayBuffer());
-    let bin = '';
-    for (let i = 0; i < buf.length; i++) bin += String.fromCharCode(buf[i]);
-    return { ok: true, b64: btoa(bin) };
-  }
-  return { ok: false, status: 502, message: 'No portrait image returned by OpenAI.' };
+  return { ok: false, status: 502, message: 'No image generation model enabled on this OpenAI key.' };
 }
 
 export default async function handler(req: ReqLike, res: ResLike): Promise<void> {
@@ -279,41 +278,56 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
   }
 
   try {
-    // 1. Try gpt-image-1
-    const r1 = await tryImageEditModel(apiKey, 'gpt-image-1', prompt, playerBlob, refBlobs);
-    if (r1.ok) {
-      res.status(200).json({ imageDataUrl: `data:image/png;base64,${r1.b64}` });
+    // 1. Try gpt-image-1.5 / gpt-image-1 / gpt-image-1-mini
+    let lastUnavailableStatus = 503;
+    let lastUnavailableMsg = 'Image generation model unavailable.';
+    for (const editModel of ['gpt-image-1.5', 'gpt-image-1', 'gpt-image-1-mini'] as const) {
+      const r = await tryImageEditModel(apiKey, editModel, prompt, playerBlob, refBlobs);
+      if (r.ok) {
+        res.status(200).json({ imageDataUrl: `data:image/png;base64,${r.b64}` });
+        return;
+      }
+      if (!r.modelUnavailable) {
+        res.status(r.status).json({ error: r.message });
+        return;
+      }
+      lastUnavailableStatus = r.status;
+      lastUnavailableMsg = r.message;
+    }
+
+    // 2. Fallback to gpt-4o-mini Vision + dall-e-3 / dall-e-2
+    const r3 = await fallbackVisionPlusDallE3(apiKey, body.imageDataUrl, {
+      mode,
+      companion,
+      composition,
+    });
+    if (r3.ok) {
+      res.status(200).json({ imageDataUrl: `data:image/png;base64,${r3.b64}` });
       return;
     }
 
-    // 2. Fallback to gpt-image-1-mini if gpt-image-1 is not enabled on account
-    if (r1.modelUnavailable) {
-      const r2 = await tryImageEditModel(apiKey, 'gpt-image-1-mini', prompt, playerBlob, refBlobs);
-      if (r2.ok) {
-        res.status(200).json({ imageDataUrl: `data:image/png;base64,${r2.b64}` });
-        return;
+    // Check which image models exist on this OpenAI key for clear guidance
+    let availableImgModels = '';
+    try {
+      const mResp = await fetch('https://api.openai.com/v1/models', {
+        headers: { Authorization: `Bearer ${apiKey}` },
+      });
+      if (mResp.ok) {
+        const mJson = (await mResp.json()) as { data?: Array<{ id: string }> };
+        const imgIds = (mJson.data || [])
+          .map((m) => m.id)
+          .filter((id) => /image|dall-e/i.test(id))
+          .slice(0, 8);
+        if (imgIds.length > 0) availableImgModels = ` Available image models on key: ${imgIds.join(', ')}.`;
+        else availableImgModels = ' Your OpenAI Project currently has 0 image models enabled — enable gpt-image-1 or dall-e-3 in OpenAI Platform → Project → Limits.';
       }
-
-      // 3. Fallback to gpt-4o-mini Vision + dall-e-3 (works on all standard OpenAI keys without org verification)
-      if (r2.modelUnavailable) {
-        const r3 = await fallbackVisionPlusDallE3(apiKey, body.imageDataUrl, {
-          mode,
-          companion,
-          composition,
-        });
-        if (r3.ok) {
-          res.status(200).json({ imageDataUrl: `data:image/png;base64,${r3.b64}` });
-          return;
-        }
-        res.status(r3.status).json({ error: r3.message });
-        return;
-      }
-
-      res.status(r2.status).json({ error: r2.message });
-      return;
+    } catch {
+      // ignore
     }
 
-    res.status(r1.status).json({ error: r1.message });
+    res.status(r3.status || lastUnavailableStatus).json({
+      error: `${r3.message || lastUnavailableMsg}${availableImgModels}`,
+    });
   } catch (err) {
     res.status(500).json({
       error: err instanceof Error ? err.message : 'Unexpected conversion error',
