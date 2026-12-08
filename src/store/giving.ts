@@ -2,7 +2,7 @@
  * Planned giving maths for receipts (pure).
  *
  * Plan (Victor, Dec 2026): 50% of NET proceeds goes to cancer and autism support in Nigeria, split equally.
- * Net = price minus payment fees and sales tax/VAT. Until real Paddle payouts exist we estimate fees+tax at 11%
+ * Net = price minus payment fees and sales tax/VAT. Until real Polar payouts exist we estimate fees+tax at 11%
  * (the concept's example: $4.99 -> $4.44 net -> $2.22 to the causes). Receipts always say "planned".
  */
 

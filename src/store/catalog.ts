@@ -10,8 +10,7 @@ export interface CoinPack {
   coins: number;
   priceUsd: number;
   tag?: 'POPULAR' | 'BEST VALUE';
-  /** Paddle price id, filled in when Paddle checkout is wired (see store/payments.ts). */
-  paddlePriceId?: string;
+  /** Polar product ids live on the server (env POLAR_PRODUCT_ID_*), keyed by `id`; see server/polar/config.ts. */
 }
 
 export const COIN_PACKS: readonly CoinPack[] = [

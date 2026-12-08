@@ -212,6 +212,7 @@ import { buildAdWorld, decalArt, loadManifest, planBanners, planBoards, type AdW
 import { refreshDecal } from './vehicle/chidima';
 import { ROAD_COIN_REWARD, type StoreItem } from './store/catalog';
 import { isStoreTestMode, selectProvider } from './store/payments';
+import { handlePolarReturn } from './store/polar-claim';
 import { Wallet } from './store/wallet';
 import { mountCoinStore } from './ui/coin-store';
 import { mountCredits, MUSIC_CREDIT_LINE } from './ui/credits';
@@ -466,6 +467,20 @@ export function startGame(root: HTMLElement): void {
   });
   chidima.setPaint(wallet.paintHex());
   mountFundraisingHud();
+  // Back from Polar checkout (?polar_checkout=<id>): the server confirms payment, we credit once and show the receipt.
+  void handlePolarReturn({
+    search: location.search,
+    href: location.href,
+    replaceUrl: (u) => history.replaceState(history.state, '', u),
+    wallet,
+  }).then((out) => {
+    if (!out) return;
+    if (out.kind === 'credited') {
+      coinStore.open();
+      coinStore.showReceipt(out.order);
+    } else if (out.kind === 'already-in-wallet') coinStore.announce('Those coins are already in your wallet.', 'ok');
+    else coinStore.announce(out.message, 'warn');
+  });
   // ---------- Auto weather ----------
   const devMode = params.get('dev') === '1';
   let weatherAuto = save.weatherAuto ?? true;

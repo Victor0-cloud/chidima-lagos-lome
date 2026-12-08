@@ -14,6 +14,8 @@ export interface CoinStoreOptions {
   onOpen?: () => void;
   onClose?: () => void;
   openCredits: () => void;
+  /** Where a hosted checkout goes (default: this tab). Overridable for tests. */
+  navigate?: (url: string) => void;
 }
 
 export interface CoinStore {
@@ -22,6 +24,8 @@ export interface CoinStore {
   isOpen: () => boolean;
   /** QA hook: show the receipt for a pack as if it was just bought. */
   showReceipt: (order: WalletOrder) => void;
+  /** Open the store and show a plain status line (used after returning from checkout). */
+  announce: (text: string, tone?: 'info' | 'warn' | 'ok') => void;
 }
 
 const coinSvg = (size = 22) =>
@@ -74,7 +78,7 @@ export function mountCoinStore(stage: HTMLElement, opts: CoinStoreOptions): Coin
       </header>
       <div class="fx-body">
         <div class="fx-banner ${testMode ? 'test' : ''}">
-          ${testMode ? '🧪 <b>TEST MODE</b> · no real payment · coins are granted on this device only' : `💳 <b>${COMING_SOON}</b> · prices in US dollars · nothing is charged today`}
+          ${testMode ? '🧪 <b>TEST MODE</b> · no real payment · coins are granted on this device only' : provider.id === 'polar' ? '💳 <b>Secure checkout by Polar</b> · prices in US dollars · tax and receipt handled by Polar' : `💳 <b>${COMING_SOON}</b> · prices in US dollars · nothing is charged today`}
           ${testMode ? '<button type="button" class="fx-mini" id="cs-qa-grant">+1,000 QA coins</button>' : ''}
         </div>
         <div class="cs-packs">${packs}</div>
@@ -155,9 +159,12 @@ export function mountCoinStore(stage: HTMLElement, opts: CoinStoreOptions): Coin
       say(`💳 <b>${COMING_SOON}.</b> ${pack.name} (${pack.coins.toLocaleString('en-US')} coins) will be ${usd(pack.priceUsd)}. Nothing was charged. Meanwhile you earn coins by picking up 💗 and 💙 coins on the road.`, 'info');
       return;
     }
-    say('Opening checkout…');
+    say('Opening secure checkout…');
     const res = await provider.checkout(pack);
-    if (res.status === 'paid') {
+    if (res.status === 'redirect') {
+      say('Taking you to secure checkout. You will come straight back to the game after paying.');
+      (opts.navigate ?? ((u: string) => window.location.assign(u)))(res.url);
+    } else if (res.status === 'paid') {
       const order = wallet.credit(res.pack, res.orderId, res.test);
       showReceipt(order);
     } else if (res.status === 'unavailable' || res.status === 'error') say(res.message, 'warn');
@@ -228,5 +235,9 @@ export function mountCoinStore(stage: HTMLElement, opts: CoinStoreOptions): Coin
     el.classList.add('hidden');
     opts.onClose?.();
   }
-  return { open, close, isOpen: () => isOpen, showReceipt };
+  function announce(text: string, tone: 'info' | 'warn' | 'ok' = 'info'): void {
+    open();
+    say(text, tone);
+  }
+  return { open, close, isOpen: () => isOpen, showReceipt, announce };
 }

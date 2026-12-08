@@ -1,6 +1,6 @@
 import { STORE_ITEMS, type CoinPack, type StoreItem } from './catalog';
 
-/** Local coin wallet (this device only). Paid coins will move to a server-verified balance once Paddle is live. */
+/** Local coin wallet (this device only). Paid Polar coins are only added after the server confirms the payment (see store/polar-claim.ts). */
 
 const KEY = 'chidima-wallet-v1';
 
@@ -21,6 +21,8 @@ export interface WalletData {
   owned: string[];
   paint: string | null;
   orders: WalletOrder[];
+  /** Polar checkout ids already credited on this device (stops a reload from adding coins twice). */
+  claims: string[];
 }
 
 interface StorageLike {
@@ -28,7 +30,7 @@ interface StorageLike {
   setItem(k: string, v: string): void;
 }
 
-const fresh = (): WalletData => ({ v: 1, balance: 0, earned: 0, owned: [], paint: null, orders: [] });
+const fresh = (): WalletData => ({ v: 1, balance: 0, earned: 0, owned: [], paint: null, orders: [], claims: [] });
 
 export class Wallet {
   private d: WalletData;
@@ -71,6 +73,18 @@ export class Wallet {
     this.d.orders = [order, ...this.d.orders].slice(0, 50);
     this.save();
     return order;
+  }
+
+  hasClaim(checkoutId: string): boolean {
+    return this.d.claims.includes(checkoutId.toLowerCase());
+  }
+
+  /** Credit a server-confirmed Polar purchase once. Returns null if this checkout was already credited here. */
+  creditClaim(pack: CoinPack, checkoutId: string): WalletOrder | null {
+    const id = checkoutId.toLowerCase();
+    if (this.hasClaim(id)) return null;
+    this.d.claims = [id, ...this.d.claims].slice(0, 200);
+    return this.credit(pack, id, false);
   }
 
   earn(coins: number): void {

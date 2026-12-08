@@ -30,25 +30,27 @@
       <ul>
         <li><b><code>chidima-save-v1</code></b> — Your trip checkpoint, control preferences, audio/graphics/weather settings, and saved Travel Memory Album snapshots.</li>
         <li><b><code>chidima-wallet-v1</code></b> — Your in-game coin balance, unlocked ML350 paint jobs, and order receipts.</li>
+        <li><b><code>chidima-polar-claimant-v1</code></b> — A random device code (no name or email) used only to claim a coin-pack purchase once, once checkout opens.</li>
         <li><b><code>chidima-ad-impressions-v1</code></b> — Anonymous counts of how many times in-world billboard/banner slots were viewed on screen (not transmitted to any server today).</li>
       </ul>
       <p class="muted">You can clear this data at any time by clearing site data in your browser settings.</p>
     </div>
     <div class="slab">
       <h2>2. Hosting, Logs &amp; No Tracking Cookies</h2>
-      <p>Ride Chidima is served as a static web application via Vercel. Standard web-server connection logs (such as IP address, browser user-agent, and requested asset path) are processed briefly by our hosting provider to deliver files securely and prevent abuse.</p>
+      <p>Ride Chidima is served via Vercel as a static web application with a few small serverless functions (for coin-pack checkout). Standard web-server connection logs (such as IP address, browser user-agent, and requested asset path) are processed briefly by our hosting provider to deliver files securely and prevent abuse.</p>
       <p>We do <b>not</b> run third-party behavioral advertising trackers, cross-site tracking pixels, or personal profiling cookies. In-world LED billboards display static manifest artwork selected by route city, never personal data.</p>
     </div>
   </section>
 
   <section class="grid g2">
     <div class="slab">
-      <h2>3. Payments (When Live via Paddle)</h2>
-      <p>Paid coin packs are currently disabled (<i>Payments coming soon</i>). When checkout opens, payments will be processed by <b>Paddle</b> as our Merchant of Record. Card numbers, billing details, and tax/VAT verification will be handled directly by Paddle under Paddle's Privacy Policy; Ride Chidima will never see or store your payment card numbers.</p>
+      <h2>3. Payments (Coin Packs, via Polar)</h2>
+      <p>Paid coin packs are currently disabled (<i>Payments coming soon</i>). When checkout opens, coin-pack payments will be processed by <b>Polar Software, Inc.</b> (&ldquo;Polar&rdquo;) as merchant of record and payment processor. Your card or wallet details, billing details, and tax/VAT information are collected and handled by Polar under <a href="https://polar.sh/legal/privacy" target="_blank" rel="noopener">Polar&rsquo;s Privacy Policy</a>. Ride Chidima never sees or stores your card number.</p>
+      <p>To add your coins safely, our server asks Polar whether a checkout was paid and keeps a record of the checkout ID, the pack bought, and your random device code, so the same purchase cannot be claimed twice. That record holds no name, email, or card data, and it is stored with our database provider (Upstash).</p>
     </div>
     <div class="slab">
       <h2>4. Emails, Children &amp; Your Rights</h2>
-      <p>If you email us at <a href="mailto:Dtechx944@gmail.com">Dtechx944@gmail.com</a> (for support, feedback, or ad bookings), we use your email address and message solely to reply and fulfill your request, and we never sell or rent contact details.</p>
+      <p>If you email us at <a href="mailto:Dtechx944@gmail.com">Dtechx944@gmail.com</a> (for support, feedback, or ad bookings), we use your email address and message solely to reply and fulfill your request, and we never sell or rent contact details. Advertising and ad design are booked by email and invoiced separately by us, not through Polar.</p>
       <p>You may request access to, correction of, or deletion of any email correspondence you have sent us at any time by contacting <a href="mailto:Dtechx944@gmail.com">Dtechx944@gmail.com</a>.</p>
     </div>
   </section>

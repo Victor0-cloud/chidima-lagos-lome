@@ -32,7 +32,7 @@ describe('coin store', () => {
     expect(selectProvider('?coins=test')).toBe(testProvider);
     const res = await stubProvider.checkout(COIN_PACKS[0]);
     expect(res).toMatchObject({ status: 'unavailable' });
-    if (res.status === 'unavailable') expect(res.message).toContain('Payments coming soon (Paddle)');
+    if (res.status === 'unavailable') expect(res.message).toContain('Payments coming soon');
     expect(stubProvider.live).toBe(false);
   });
 

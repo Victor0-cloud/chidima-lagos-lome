@@ -24,8 +24,8 @@ One impression = one creative on one board, on screen, facing the camera, within
 
 ## Coin store (`src/store/*`, `src/ui/coin-store.ts`)
 - Packs in USD: 100/$0.99, 550/$4.99, 1,200/$9.99, 3,200/$24.99, 7,000/$49.99. Coins buy paint jobs, fuel top-ups and nitro only (not pay-to-win); road coins also earn store coins.
-- `PaymentProvider` seam: `stubProvider` (default, "Payments coming soon (Paddle)", nothing charged) and `testProvider` (`?coins=test`, QA only, grants coins locally and shows a +1,000 QA button).
-- Paddle later: Paddle.js with a client-side token opens checkout for `pack.paddlePriceId`; coins must only be credited by a server that verifies the `transaction.completed` webhook signature. Never put a Paddle API key in the client.
+- `PaymentProvider` seam: `stubProvider` (default, "Payments coming soon", nothing charged) and `testProvider` (`?coins=test`, QA only, grants coins locally and shows a +1,000 QA button).
+- Polar: `VITE_PAYMENTS_PROVIDER=polar` switches the store to Polar checkout. Coins are credited only after the server confirms the payment with Polar. See `docs/POLAR.md`. Never put a Polar token in the client.
 - Receipt line: `receiptLine(price)` = "$X of this goes to cancer & autism support (planned)", using 50% of net after an estimated 11% fees/tax.
 
 ## Honesty rules
