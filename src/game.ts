@@ -34,11 +34,8 @@ import {
 import {
   getVoiceVolume,
   isVoiceMuted,
-  isVoiceSpeaking,
-  preloadVoiceLine,
   setVoiceMuted,
   setVoiceVolume,
-  speakVoice,
   unlockVoices,
 } from './audio/voice';
 import { driverOf, freshCrew, passengerOf, profileOf } from './characters/profiles';
@@ -1117,13 +1114,6 @@ export function startGame(root: HTMLElement): void {
           : `👋 ${whoName} & ${coName} wave! +$20 travel cash added!`;
       grantBonus(FESTIVAL_POINTS.roadWave, 15);
       hud.pilotNotice(msg, 2100);
-      speakVoice(
-        whoName,
-        state.crew.driverId === 'uju'
-          ? 'We are waving back to the crowd! Twenty dollars added for our trip!'
-          : 'Hey friends! Twenty dollars added to keep Chidima rolling to Dakar!',
-        { who: state.crew.driverId === 'uju' ? 'uju' : 'chidima' },
-      );
     }
   }
 
@@ -1246,49 +1236,33 @@ export function startGame(root: HTMLElement): void {
     if (!ujuLine) return;
     const muted = isVoiceMuted();
     if (!muted) ujuJoyScream();
-    if (isVoiceSpeaking()) {
-      // Wait for the current voice; the reaction bubble then appears together with Uju's voice.
-      pendingUjuLine = { line: ujuLine, expires: time + 6 };
-    } else {
-      speakVoice('Uju', ujuLine, { who: 'uju', priority: true, onStart: () => hud.showBoostReaction(ujuLine) });
-    }
-    if (import.meta.env.DEV) console.info('[uju-turbo]', JSON.stringify({ scream: !muted, line: ujuLine, queued: pendingUjuLine !== null }));
+    hud.showBoostReaction(ujuLine);
+    if (import.meta.env.DEV) console.info('[uju-turbo]', JSON.stringify({ scream: !muted, line: ujuLine }));
   }
   function flushPendingUjuLine(): void {
-    if (!pendingUjuLine) return;
-    if (time > pendingUjuLine.expires) {
-      pendingUjuLine = null;
-    } else if (!isVoiceSpeaking()) {
-      const { line } = pendingUjuLine;
-      pendingUjuLine = null;
-      speakVoice('Uju', line, { who: 'uju', priority: true, onStart: () => hud.showBoostReaction(line) });
-      if (import.meta.env.DEV) console.info('[uju-turbo] queued line played', line);
-    }
+    pendingUjuLine = null;
   }
 
-  /** Preload (fetch + decode) the voice clips the player is about to need, so bubble and voice start together. */
-  function warmVoicesAhead(z: number): void {
-    if (isVoiceMuted()) return;
-    const wall = performance.now() / 1000;
-    if (wall - voiceWarmAt < 2.2) return;
-    voiceWarmAt = wall;
-    for (const dz of [0, 140, 300]) {
-      const l = lineAt(Math.min(z + dz, DAKAR_Z));
-      preloadVoiceLine(l.who === 'uju' ? 'Uju' : l.who === 'chidima' ? 'Chidima' : 'Roadside', l.local, { who: l.who, secondaryText: l.en });
+  /** Continuous narration audio is disabled; dialogue is shown in on-screen speech bubbles only. */
+  function warmVoicesAhead(_z: number): void {}
+  function warmVoicesAtStart(): void {}
+
+  let lastAnnouncedCountry: CountryId = 'nigeria';
+  function announceCountryArrival(nextCountry: CountryId): void {
+    if (nextCountry === lastAnnouncedCountry) return;
+    lastAnnouncedCountry = nextCountry;
+    const label = `Welcome to ${countryById(nextCountry).name}`;
+    hud.pilotNotice(`🌍 ${label}!`, 2600);
+    if (isVoiceMuted() || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(label);
+      utter.rate = 1.0;
+      utter.pitch = 1.0;
+      window.speechSynthesis.speak(utter);
+    } catch {
+      // Ignore if speechSynthesis is blocked or unsupported
     }
-    for (const beat of ROUTE_BEATS) {
-      if (beat.z > z - 10 && beat.z < z + 380) preloadVoiceLine(beat.who, beat.text);
-    }
-  }
-  function warmVoicesAtStart(): void {
-    if (isVoiceMuted()) return;
-    preloadVoiceLine('Uncle Bayo', 'Go well from Lagos to Dakar. Fill on Badagry road; a man with no desk is not the border.');
-    for (const l of UJU_BOOST_LINES.slice(0, 2)) preloadVoiceLine('Uju', l, { who: 'uju' });
-    const first = lineAt(LAGOS_START_Z);
-    preloadVoiceLine(first.who === 'uju' ? 'Uju' : first.who === 'chidima' ? 'Chidima' : 'Roadside', first.local, {
-      who: first.who,
-      secondaryText: first.en,
-    });
   }
 
   // Adaptive resolution: if the frame rate stays under ~40 fps for 2 s, drop pixel ratio a step (floor 1x);
@@ -1425,6 +1399,7 @@ export function startGame(root: HTMLElement): void {
     }
     lastCrewOutsideMode = wantOutside;
     state.countryId = legAt(body.z);
+    if (mode === 'drive' && !paused) announceCountryArrival(state.countryId);
     const activeTrackLabel = setMusicZone(body.z, sky.night);
     chidima.setSteer(mode === 'drive' ? visualSteer : shot === 'front34' || shot === 'front' ? -0.32 : 0);
     chidima.setRoll(body.speed, dt);
@@ -2689,7 +2664,6 @@ export function startGame(root: HTMLElement): void {
     state.cash = Math.round((state.cash + 20) * 100) / 100;
     coinSound();
     grantBonus(FESTIVAL_POINTS.roadWave, 15);
-    speakVoice(greeting.speaker, greeting.voiceText, { who: greeting.who });
     return greeting;
   }
 
@@ -3194,15 +3168,6 @@ export function startGame(root: HTMLElement): void {
           `🧊 ${resolved.countryId.toUpperCase()} ICE BUCKET SPLASH`,
           `${iceParticipantLabel(resolved.participant, fanLabel)} · +${resolved.pointsAwarded} ✨`,
         );
-        const speakerName =
-          resolved.participant === 'uju'
-            ? 'Uju'
-            : resolved.participant === 'chidima'
-              ? 'Chidima'
-              : fanLabel;
-        speakVoice(speakerName, resolved.reaction, {
-          who: resolved.participant === 'fan' ? undefined : resolved.participant,
-        });
         TravelMemoryManager.save(festival, {
           id: `mem-ice-${resolved.countryId}-${festival.leaderboard.iceBucketRuns}`,
           countryId: resolved.countryId,

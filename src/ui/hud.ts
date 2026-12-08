@@ -1,4 +1,4 @@
-import { speakVoice, unlockVoices } from '../audio/voice';
+import { unlockVoices } from '../audio/voice';
 import { campaignLabel, formatUsd, TANK_LITRES } from '../core/economy';
 import { formatClock, formatDay } from '../core/clock';
 import type { DriveMode, GameState, SteerMode } from '../core/types';
@@ -1898,14 +1898,7 @@ export function mountHud(root: HTMLElement): Hud {
     toast: (speaker, text, action) => {
       const ms = action ? 9000 : 4200;
       toastActiveUntil = performance.now() + ms;
-      // The bubble appears the moment its voice clip starts (clips are preloaded), so text and voice stay together.
-      speakVoice(speaker, text, {
-        priority: true,
-        onStart: () => {
-          toastActiveUntil = performance.now() + ms;
-          showPeekBubble(speaker, text, false, undefined, ms, action);
-        },
-      });
+      showPeekBubble(speaker, text, false, undefined, ms, action);
     },
     pilotNotice: (text, ms = 2000) => {
       const chip = root.querySelector('#pilot-chip') as HTMLElement;
@@ -1969,24 +1962,17 @@ export function mountHud(root: HTMLElement): Hud {
     showSub: (local, english, who) => {
       const key = `${local}|${english}|${who ?? ''}`;
       if (key === lastSubKey) return;
-      // A toast is on screen: don't mark this line as shown, so it still plays once the toast ends (if we're still in its zone).
+      // A toast is on screen: don't mark this line as shown, so it still shows once the toast ends.
       if (performance.now() < toastActiveUntil) return;
       lastSubKey = key;
       const speakerLabel = who === 'uju' ? 'Uju' : who === 'chidima' ? 'Chidima' : 'Roadside';
-      speakVoice(speakerLabel, local, {
+      showPeekBubble(
+        speakerLabel,
+        `<b>${local}</b><small style="display:block;opacity:.8;margin-top:1px">${english}</small>`,
+        true,
         who,
-        secondaryText: english,
-        onStart: () => {
-          if (performance.now() < toastActiveUntil) return;
-          showPeekBubble(
-            speakerLabel,
-            `<b>${local}</b><small style="display:block;opacity:.8;margin-top:1px">${english}</small>`,
-            true,
-            who,
-            4400,
-          );
-        },
-      });
+        4400,
+      );
     },
     setPortraits: (next) => {
       faces = next;
