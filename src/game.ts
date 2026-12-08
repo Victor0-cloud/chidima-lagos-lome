@@ -121,6 +121,12 @@ import { choose, currentStation, outcomeCopy, outcomeEffects, playUntilDone, sta
 import type { Effects, RunState, ScenarioDef } from './scenarios/types';
 import { reviewName, type SponsorTier } from './sponsors/logo';
 import {
+  buildFanMinorCard,
+  classifyEncounter,
+  FIRST_TAX_77_ENCOUNTER,
+  pickVariedGreeting,
+} from './trip/roadside-encounters';
+import {
   BENIN_Z,
   BURKINA_Z,
   CINKASSE_Z,
@@ -1864,6 +1870,7 @@ export function startGame(root: HTMLElement): void {
       lastDriveAutosaveAt = time;
       persist();
     }
+    if (offerMinorRoadsideGreeting()) return;
     if (offerFan()) return;
     if (offerBorderOrRouteEvent()) return;
     if (body.z >= DAKAR_Z) {
@@ -2669,10 +2676,66 @@ export function startGame(root: HTMLElement): void {
     };
   }
 
+  let minorGreetingCount = 0;
+
+  function triggerMinorAutoGreeting(targetName: string): ReturnType<typeof pickVariedGreeting> {
+    const greeting = pickVariedGreeting(minorGreetingCount++, state.crew.driverId, targetName);
+    chidima.triggerWave();
+    hud.triggerHudWave();
+    waveSound();
+    const carPos = routePose(body.z, body.x, 0);
+    exciteNearbyPeople(world.people, carPos.x, carPos.z, time);
+    festival.waves += 1;
+    state.cash = Math.round((state.cash + 20) * 100) / 100;
+    coinSound();
+    grantBonus(FESTIVAL_POINTS.roadWave, 15);
+    speakVoice(greeting.speaker, greeting.voiceText, { who: greeting.who });
+    return greeting;
+  }
+
+  function offerMinorRoadsideGreeting(): boolean {
+    if (paused || mode !== 'drive') return false;
+    if (
+      !passed.has(FIRST_TAX_77_ENCOUNTER.id) &&
+      body.z >= FIRST_TAX_77_ENCOUNTER.zMin &&
+      body.z <= FIRST_TAX_77_ENCOUNTER.zMax
+    ) {
+      passed.add(FIRST_TAX_77_ENCOUNTER.id);
+      const greeting = triggerMinorAutoGreeting('National Arts Theatre crowd');
+      hud.showMinorEncounter({
+        id: FIRST_TAX_77_ENCOUNTER.id,
+        kicker: FIRST_TAX_77_ENCOUNTER.kicker,
+        title: FIRST_TAX_77_ENCOUNTER.title,
+        badge: FIRST_TAX_77_ENCOUNTER.badge,
+        body: FIRST_TAX_77_ENCOUNTER.body,
+        greetingLine: greeting.text,
+        photoUrl: landmarkPhotoUrl(FIRST_TAX_77_ENCOUNTER.photoFile),
+        durationMs: 4800,
+      });
+      return true;
+    }
+    return false;
+  }
+
   function offerFan(): boolean {
-    if (fan || paused) return false;
+    if (fan || paused || mode !== 'drive') return false;
     const stop = FAN_STOPS.find((item) => !passed.has(`fan-${item.id}`) && body.z >= item.z && body.z < item.z + 50);
     if (!stop) return false;
+    const encounterId = `fan-${stop.id}`;
+    if (classifyEncounter(encounterId) === 'minor') {
+      passed.add(encounterId);
+      const greeting = triggerMinorAutoGreeting(stop.fan);
+      const photoFile = stop.leg === 'nigeria' ? 'nigeria-lekki-bridge.jpg' : COUNTRY_LANDMARKS[stop.leg]?.file;
+      hud.showMinorEncounter(
+        buildFanMinorCard(stop, greeting, photoFile ? landmarkPhotoUrl(photoFile) : undefined),
+      );
+      if (!trip.signatures.includes(stop.fan)) trip.signatures.push(stop.fan);
+      chidima.addDonor(stop.fan);
+      unlockFestivalAch('cultural-explorer');
+      grantBonus(120, 25, `👋 ${stop.fan} Roadside Greeting`);
+      persist();
+      return true;
+    }
     fan = { stop, phase: 'prompt', started: performance.now(), beat: 0, hits: 0, step: 0 };
     showTrip({
       kicker: `${countryById(stop.leg).name} · ${stop.place}`,

@@ -2716,3 +2716,86 @@ h2 { font-size: 21px; margin: 0 0 6px; }
     display: none;
   }
 }
+
+/* Compact Non-Blocking Minor Roadside Encounter Card (never stops driving or covers road!) */
+.minor-encounter-card {
+  position: absolute;
+  right: 8px;
+  top: calc(env(safe-area-inset-top, 0px) + 56px);
+  z-index: 14;
+  width: min(272px, 68vw);
+  padding: 8px 10px;
+  border-radius: 14px;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(-8px);
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+.minor-encounter-card.show {
+  opacity: 1;
+  transform: translateY(0);
+}
+.me-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+.me-photo {
+  width: 54px;
+  height: 44px;
+  border-radius: 8px;
+  object-fit: cover;
+  border: 2px solid #14233b;
+  flex-shrink: 0;
+}
+.me-meta {
+  min-width: 0;
+  flex: 1;
+}
+.me-kicker {
+  font-size: 8.5px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #9a3412;
+}
+.me-title {
+  font-size: 12.5px;
+  font-weight: 900;
+  line-height: 1.15;
+  color: #14233b;
+}
+.me-badge {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #fef3c7;
+  border: 1px solid #d97706;
+  font-size: 8.5px;
+  font-weight: 800;
+  color: #92400e;
+}
+.me-body {
+  margin: 0 0 4px;
+  font-size: 10.5px;
+  line-height: 1.28;
+  color: #1e293b;
+}
+.me-greet {
+  padding: 4px 7px;
+  border-radius: 8px;
+  background: #ecfdf5;
+  border: 1.5px solid #16a34a;
+  font-size: 10px;
+  font-weight: 800;
+  color: #065f46;
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .minor-encounter-card {
+    top: calc(env(safe-area-inset-top, 0px) + 50px);
+    width: min(250px, 42vw);
+    padding: 6px 8px;
+  }
+}

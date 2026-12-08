@@ -6,6 +6,7 @@ import type { CircleStickOverlay } from '../vehicle/controls';
 import { SCENARIOS } from '../scenarios/catalog';
 import { ROAD_EVENTS } from '../scenarios/road-events';
 import { FUEL_STOPS } from '../trip/legs';
+import type { MinorEncounterCardData } from '../trip/roadside-encounters';
 import { countryById } from '../world/countries';
 import { landmarkPhotoUrl, ROAD_PHOTO_LANDMARKS } from '../world/landmark-photos';
 
@@ -57,6 +58,8 @@ export interface Hud {
   hideTitle: () => void;
   showCard: (card: CardModel) => void;
   hideCard: () => void;
+  showMinorEncounter: (data: MinorEncounterCardData) => void;
+  hideMinorEncounter: () => void;
   showCaption: (text: string) => void;
   showSub: (local: string, english: string, who?: 'chidima' | 'uju') => void;
   setPortraits: (faces: { chidima: string; uju: string }) => void;
@@ -1023,6 +1026,7 @@ export function mountHud(root: HTMLElement): Hud {
         </div>
 
         <div class="caption slab hidden" id="caption"></div>
+        <div id="minor-encounter" class="minor-encounter-card slab hidden" aria-live="polite"></div>
         <div class="subtitle hidden" id="subtitle"><div><b></b><i></i></div></div>
         <div id="confetti" class="confetti"></div>
         <img id="share-view" class="share-view hidden" alt="Share card saved on this device" />
@@ -1196,6 +1200,7 @@ export function mountHud(root: HTMLElement): Hud {
   let onCreditsOpen: Hud['onCreditsOpen'] = () => {};
   let onMenuOpenChange: Hud['onMenuOpenChange'] = () => {};
   let toastTimer = 0;
+  let minorEncounterTimer = 0;
   let chipTimer = 0;
   let polaroidTimer = 0;
   let meterTimer = 0;
@@ -1921,6 +1926,39 @@ export function mountHud(root: HTMLElement): Hud {
     hideCard: () => {
       window.clearInterval(meterTimer);
       root.querySelector('#card')!.classList.add('hidden');
+    },
+    showMinorEncounter: (data) => {
+      const box = root.querySelector('#minor-encounter') as HTMLElement | null;
+      if (!box) return;
+      window.clearTimeout(minorEncounterTimer);
+      const photoHtml = data.photoUrl
+        ? `<img class="me-photo" src="${data.photoUrl}" alt="${data.title}" />`
+        : '';
+      box.innerHTML = `
+        <div class="me-top">
+          ${photoHtml}
+          <div class="me-meta">
+            <div class="me-kicker">${data.kicker}</div>
+            <div class="me-title">${data.title}</div>
+            <span class="me-badge">${data.badge}</span>
+          </div>
+        </div>
+        <p class="me-body">${data.body}</p>
+        <div class="me-greet">👋 ${data.greetingLine}</div>
+      `;
+      box.classList.remove('hidden');
+      box.classList.add('show');
+      minorEncounterTimer = window.setTimeout(() => {
+        box.classList.remove('show');
+        box.classList.add('hidden');
+      }, Math.max(2500, data.durationMs));
+    },
+    hideMinorEncounter: () => {
+      window.clearTimeout(minorEncounterTimer);
+      const box = root.querySelector('#minor-encounter') as HTMLElement | null;
+      if (!box) return;
+      box.classList.remove('show');
+      box.classList.add('hidden');
     },
     showCaption: (text) => {
       const el = root.querySelector('#caption') as HTMLElement;
