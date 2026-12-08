@@ -88,7 +88,7 @@ async function fetchCharacterRef(hostHeader: string | string[] | undefined, file
 
 async function tryImageEditModel(
   apiKey: string,
-  model: 'gpt-image-1.5' | 'gpt-image-1' | 'gpt-image-1-mini',
+  model: string,
   prompt: string,
   playerBlob: Blob,
   refBlobs: Array<{ blob: Blob; name: string }>,
@@ -372,10 +372,18 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
       return;
     }
 
-    // 1. Try gpt-image-1.5 / gpt-image-1 / gpt-image-1-mini
+    // 1. Try OpenAI image-edit models (newest gpt-image-2.x / gpt-image-2 first, then 1.x)
     let lastUnavailableStatus = 503;
     let lastUnavailableMsg = 'Image generation model unavailable.';
-    for (const editModel of ['gpt-image-1.5', 'gpt-image-1', 'gpt-image-1-mini'] as const) {
+    for (const editModel of [
+      'gpt-image-2',
+      'gpt-image-2.5-sunburst',
+      'gpt-image-2.6-sunburst',
+      'gpt-image-2.5-flare',
+      'gpt-image-1.5',
+      'gpt-image-1',
+      'gpt-image-1-mini',
+    ]) {
       const r = await tryImageEditModel(apiKey, editModel, prompt, playerBlob, refBlobs);
       if (r.ok) {
         res.status(200).json({ imageDataUrl: `data:image/png;base64,${r.b64}` });
