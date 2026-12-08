@@ -691,8 +691,8 @@ export function mountHud(root: HTMLElement): Hud {
             <div class="meter slab hud-desktop-only" id="m-health">🔧 100%</div>
             <div class="meter slab hud-desktop-only" id="m-day">DAY 1</div>
             <div class="meter slab hud-desktop-only" id="m-clock">7:30 AM</div>
-            <button type="button" class="pill-btn charity-pill" id="btn-charity-pill" aria-expanded="false" aria-controls="charity" title="Show Cancer &amp; Autism SAMPLE Card">
-              <span>🎗️</span><span id="charity-pill-lbl">$800 SAMPLE</span><span class="cp-caret" aria-hidden="true">▾</span>
+            <button type="button" class="pill-btn charity-pill" id="btn-charity-pill" aria-expanded="false" aria-controls="charity" title="Show Cancer &amp; Autism TOKEN Card">
+              <span>🎗️</span><span id="charity-pill-lbl">$800 TOKEN</span><span class="cp-caret" aria-hidden="true">▾</span>
             </button>
           </div>
           <div class="top-actions">
@@ -732,15 +732,15 @@ export function mountHud(root: HTMLElement): Hud {
           <span id="hud-compass-lbl" class="hc-lbl"></span>
         </div>
 
-        <!-- Live Cancer & Autism SAMPLE Donation Scoreboard + Pink Cancer & Blue Autism Tokens + Regional Song -->
+        <!-- Live Cancer & Autism TOKEN Scoreboard + Pink Cancer & Blue Autism Tokens + Regional Song -->
         <div class="charity-board slab mobile-collapsed" id="charity">
           <div class="cb-head">
             <span class="cb-tag">🎗️ Cancer &amp; 🧩 Autism Card</span>
             <span class="cb-coins" id="m-coins" title="Pink Cancer Coins · Blue Autism Coins · Awareness Points">💗 0 · 💙 0 · ✨ 0</span>
           </div>
-          <label><span>💗 Cancer Care</span><b id="c-cancer">$400 SAMPLE</b></label>
+          <label><span>💗 Cancer Care</span><b id="c-cancer">$400 TOKEN</b></label>
           <div class="bar"><span id="b-cancer"></span></div>
-          <label><span>💙 Autism Support</span><b id="c-autism">$400 SAMPLE</b></label>
+          <label><span>💙 Autism Support</span><b id="c-autism">$400 TOKEN</b></label>
           <div class="bar"><span id="b-autism"></span></div>
           <div class="cb-picker" role="group" aria-label="Pick Cancer or Autism scoreboard target">
             <button type="button" class="cause-chip" data-cause="cancer" title="Route extras to Cancer Care">💗 Cancer</button>
@@ -1998,9 +1998,9 @@ export function mountHud(root: HTMLElement): Hud {
       }
     },
     setCharity: (cancer, autism, goalCancer, goalAutism) => {
-      setText(root.querySelector('#c-cancer'), `$${cancer} SAMPLE`);
-      setText(root.querySelector('#c-autism'), `$${autism} SAMPLE`);
-      setText(root.querySelector('#charity-pill-lbl'), `$${cancer + autism} SAMPLE`);
+      setText(root.querySelector('#c-cancer'), `$${cancer} TOKEN`);
+      setText(root.querySelector('#c-autism'), `$${autism} TOKEN`);
+      setText(root.querySelector('#charity-pill-lbl'), `$${cancer + autism} TOKEN`);
       (root.querySelector('#b-cancer') as HTMLElement).style.width = `${Math.min(100, (cancer / goalCancer) * 100)}%`;
       (root.querySelector('#b-autism') as HTMLElement).style.width = `${Math.min(100, (autism / goalAutism) * 100)}%`;
     },

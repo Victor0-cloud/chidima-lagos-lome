@@ -273,3 +273,70 @@
   .cs-pack { padding: 14px 6px 8px; }
   .fx-stack { width: 64px; height: 44px; }
 }
+
+/* Inspiration & Appreciation card inside Credits & About */
+.cr-inspiration {
+  margin: 10px 0 14px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+  border: 2px solid #f59e0b;
+  color: #1e293b;
+}
+.cr-inspiration .cr-insp-head {
+  margin-top: 0;
+  color: #9a3412;
+  letter-spacing: 0.06em;
+}
+.cr-inspiration p {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.cr-causes-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 10px;
+}
+.cr-cause-pill {
+  flex: 1;
+  min-width: 150px;
+  text-align: center;
+  padding: 6px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  border: 1.5px solid #14233b;
+}
+.cr-cause-pill.cancer {
+  background: #fce7f3;
+  color: #9d174d;
+  border-color: #ec4899;
+}
+.cr-cause-pill.autism {
+  background: #e0f2fe;
+  color: #075985;
+  border-color: #0284c7;
+}
+.cr-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 6px 0 8px;
+}
+.cr-links a {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: #0f1b33;
+  color: #fef08a;
+  font-size: 11.5px;
+  font-weight: 800;
+  text-decoration: none;
+}
+.cr-disclaimer {
+  margin-bottom: 0 !important;
+  color: #475569;
+}

@@ -15,8 +15,8 @@ export function splitFee(usd: number): { cancer: number; autism: number } {
   };
 }
 
-/** Every cause/campaign dollar figure in the game is a preview: always render it through here so it says SAMPLE. */
+/** Every cause/campaign dollar figure in the game is an illustrative token counter: always render it through here so it says TOKEN. */
 export function sampleUsd(amount: number): string {
   const n = Math.max(0, Math.round(amount));
-  return `$${n.toLocaleString('en-US')} SAMPLE`;
+  return `$${n.toLocaleString('en-US')} TOKEN`;
 }

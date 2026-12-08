@@ -33,12 +33,12 @@ export function shareCard(
   g.fillText('Chidima the car', 60, 740);
   g.font = '28px sans-serif';
   g.fillText(info.place, 60, 786);
-  g.fillText(info.livery ? 'Charity livery · SAMPLE' : 'Orange wrap · SAMPLE', 60, 826);
+  g.fillText(info.livery ? 'Charity livery · TOKEN' : 'Orange wrap · TOKEN', 60, 826);
   g.font = 'bold 32px sans-serif';
-  g.fillText(`Cancer $${info.cancer} / $${info.goalCancer} SAMPLE`, 60, 900);
-  g.fillText(`Autism $${info.autism} / $${info.goalAutism} SAMPLE`, 60, 948);
+  g.fillText(`Cancer $${info.cancer} / $${info.goalCancer} TOKEN`, 60, 900);
+  g.fillText(`Autism $${info.autism} / $${info.goalAutism} TOKEN`, 60, 948);
   g.font = '24px sans-serif';
-  g.fillText('SAMPLE totals. Not a real donation. Saved on this device only.', 60, 1010);
+  g.fillText('TOKEN totals. Not a real donation. Saved on this device only.', 60, 1010);
   drawFace(g, info.chidima, 860, 760, '#f97316');
   drawFace(g, info.uju, 960, 760, '#9333ea');
   return canvas.toDataURL('image/png');

@@ -1082,7 +1082,7 @@ export function startGame(root: HTMLElement): void {
     hud.setCharity(raised.cancer, raised.autism, CHARITY_GOAL.cancer, CHARITY_GOAL.autism);
     if (sourceLabel) {
       const targetTxt = causePick === 'cancer' ? 'Cancer Care' : causePick === 'autism' ? 'Autism Support' : 'Cancer & Autism';
-      hud.pilotNotice(`${sourceLabel} (+${awarenessPts} ✨ · +$${sampleUsd} SAMPLE → ${targetTxt})`, 1800);
+      hud.pilotNotice(`${sourceLabel} (+${awarenessPts} ✨ · +$${sampleUsd} TOKEN → ${targetTxt})`, 1800);
     }
     for (const achId of unlocked) {
       const def = FESTIVAL_ACHIEVEMENTS.find((a) => a.id === achId);
@@ -1460,8 +1460,8 @@ export function startGame(root: HTMLElement): void {
         state.campaign = Math.min(1_000_000, state.campaign + 12 * gained.total);
         grantBonus(FESTIVAL_POINTS.roadCoin * gained.total, 0);
         const parts: string[] = [];
-        if (gained.cancer > 0) parts.push(`💗 +${gained.cancer} Cancer ($${12 * gained.cancer} SAMPLE)`);
-        if (gained.autism > 0) parts.push(`💙 +${gained.autism} Autism ($${12 * gained.autism} SAMPLE)`);
+        if (gained.cancer > 0) parts.push(`💗 +${gained.cancer} Cancer ($${12 * gained.cancer} TOKEN)`);
+        if (gained.autism > 0) parts.push(`💙 +${gained.autism} Autism ($${12 * gained.autism} TOKEN)`);
         hud.pilotNotice(parts.join(' · '), 1800);
       }
 
@@ -3049,7 +3049,7 @@ export function startGame(root: HTMLElement): void {
       title: 'SPLASH! Cold Water Pour!',
       speaker: whoLabel,
       clock: `✨ ${festival.awarenessPoints} pts`,
-      cash: `+$50 SAMPLE`,
+      cash: `+$50 TOKEN`,
       sceneVisual: {
         theme: 'ice-bucket',
         landmark: `${iceState.locationName} · +${iceState.pointsAwarded} ✨`,
@@ -3897,7 +3897,7 @@ export function startGame(root: HTMLElement): void {
 
   function openDakarSummaryCard(): void {
     const names = trip.signatures.length ? trip.signatures.join(', ') : 'none yet';
-    const summary = `${formatDay(state.day)}, ${formatClock(state.minutes)} · Cash ${formatUsd(state.cash)} · Campaign ${sampleUsd(state.campaign)} · SAMPLE Charity: Cancer ${formatUsd(raised.cancer)}, Autism ${formatUsd(raised.autism)} · Signatures (${trip.signatures.length}): ${names}`;
+    const summary = `${formatDay(state.day)}, ${formatClock(state.minutes)} · Cash ${formatUsd(state.cash)} · Campaign ${sampleUsd(state.campaign)} · TOKEN Charity: Cancer ${formatUsd(raised.cancer)}, Autism ${formatUsd(raised.autism)} · Signatures (${trip.signatures.length}): ${names}`;
     mode = 'ended';
     modal = 'trip';
     body.speed = 0;
@@ -4059,7 +4059,7 @@ export function startGame(root: HTMLElement): void {
     persist();
 
     const names = trip.signatures.length ? trip.signatures.join(', ') : 'none yet';
-    const summary = `${formatDay(state.day)}, ${formatClock(state.minutes)} · Cash ${formatUsd(state.cash)} · Campaign ${sampleUsd(state.campaign)} · SAMPLE Charity: Cancer ${formatUsd(raised.cancer)}, Autism ${formatUsd(raised.autism)} · Signatures (${trip.signatures.length}): ${names}`;
+    const summary = `${formatDay(state.day)}, ${formatClock(state.minutes)} · Cash ${formatUsd(state.cash)} · Campaign ${sampleUsd(state.campaign)} · TOKEN Charity: Cancer ${formatUsd(raised.cancer)}, Autism ${formatUsd(raised.autism)} · Signatures (${trip.signatures.length}): ${names}`;
 
     victoryOverlay.start({
       slides: journeySlides,
