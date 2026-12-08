@@ -85,6 +85,19 @@ export interface Hud {
   openPadPicker: () => void;
   closePadPicker: () => void;
   isPickerOpen: () => boolean;
+  openMenu: () => void;
+  closeMenu: () => void;
+  isMenuOpen: () => boolean;
+  syncSettingsUi: (prefs: {
+    musicMuted: boolean;
+    musicVol: number;
+    voiceMuted: boolean;
+    voiceVol: number;
+    sfxMuted: boolean;
+    sfxVol: number;
+    weatherAuto: boolean;
+    graphicsQuality: 'auto' | 'smooth' | 'balanced' | 'high';
+  }) => void;
   pads: {
     arrowUp: HTMLButtonElement;
     arrowDown: HTMLButtonElement;
@@ -132,6 +145,17 @@ export interface Hud {
   onAlbumOpen: () => void;
   onCameraOpen: () => void;
   onChoice: (id: string) => void;
+  onMusicToggle: () => void;
+  onMusicVolChange: (vol: number) => void;
+  onVoiceToggle: () => void;
+  onVoiceVolChange: (vol: number) => void;
+  onSfxToggle: () => void;
+  onSfxVolChange: (vol: number) => void;
+  onWeatherAutoToggle: () => void;
+  onGraphicsQualityChange: (q: 'auto' | 'smooth' | 'balanced' | 'high') => void;
+  onCoinStoreOpen: () => void;
+  onCreditsOpen: () => void;
+  onMenuOpenChange: (open: boolean) => void;
 }
 
 const STEER_NAMES: Record<SteerMode, string> = {
@@ -658,53 +682,51 @@ export function mountHud(root: HTMLElement): Hud {
       <div class="hud">
         <div class="top" id="top-hud-bar">
           <div class="meters">
-            <div class="meter slab" id="m-day">DAY 1</div>
-            <div class="meter slab" id="m-clock">7:30 AM</div>
-            <div class="meter slab" id="m-cash">💰 $1,200</div>
-            <button type="button" class="pill-btn fuel-pill" id="m-fuel" title="Fill SUV up to 200 litres (F)">⛽ 80 / 200 litres · Fill</button>
-            <div class="meter slab" id="m-health">🔧 100%</div>
-            <div class="crew-slab slab" id="m-crew-box">
-              <div class="crew-head" id="m-crew">Chidima driving</div>
-              <div class="driver-bars">
-                <div class="d-row" id="row-chidima"><span>Chidima</span><div class="bar"><i id="f-chidima"></i></div><b id="v-chidima">100</b></div>
-                <div class="d-row" id="row-uju"><span>Uju</span><div class="bar"><i id="f-uju"></i></div><b id="v-uju">100</b></div>
-              </div>
-            </div>
-            <div class="meter slab compact-hide" id="m-morale">Morale 70</div>
-            <div class="meter slab compact-hide" id="m-stamina">Stamina 80</div>
-            <div class="meter slab compact-hide" id="m-fatigue">Driver 100%</div>
-            <div class="meter slab compact-hide" id="m-stomach">Stomach 30</div>
-            <div class="campaign slab compact-hide"><span id="m-camp"></span><div class="bar"><span id="m-bar"></span></div></div>
+            <button type="button" class="pill-btn fuel-pill" id="m-fuel" title="Fill SUV up to 200 litres (F)">⛽ 80L · Fill</button>
+            <div class="meter slab hud-desktop-only" id="m-cash">💰 $1,200</div>
+            <div class="meter slab hud-desktop-only" id="m-health">🔧 100%</div>
+            <div class="meter slab hud-desktop-only" id="m-day">DAY 1</div>
+            <div class="meter slab hud-desktop-only" id="m-clock">7:30 AM</div>
+            <button type="button" class="pill-btn charity-pill" id="btn-charity-pill" aria-expanded="false" aria-controls="charity" title="Show Cancer &amp; Autism SAMPLE Card">
+              <span>🎗️</span><span id="charity-pill-lbl">$800 SAMPLE</span><span class="cp-caret" aria-hidden="true">▾</span>
+            </button>
           </div>
           <div class="top-actions">
-            <button type="button" class="pill-btn auto-on" id="btn-autodrive" title="Toggle Auto-Drive">
-              <span>🎬</span><span id="autodrive-lbl">Auto-Drive: ON</span>
+            <button type="button" class="pill-btn warm hud-icon-pill" id="btn-swap" aria-label="Swap driver" title="Swap driver (Chidima / Uju)">
+              <span>🔄</span><span id="swap-driver-short">Chidima</span>
             </button>
-            <button type="button" class="pill-btn amber" id="btn-pads" title="Choose steering &amp; control pad (C)">
-              <span>🎮</span><span id="pads-lbl">Controls</span>
+            <button type="button" class="pill-btn auto-on hud-icon-pill" id="btn-autodrive" title="Toggle Auto-Drive">
+              <span>🎬</span><span id="autodrive-lbl">Auto: ON</span>
             </button>
-            <button type="button" class="pill-btn warm" id="btn-swap" aria-label="Swap driver">
-              <span>🔄</span><span>Swap</span>
+            <button type="button" class="pill-btn music-hud-btn music-on" id="btn-music-hud" aria-label="Mute background music" aria-pressed="false" title="Toggle Background Music On/Off (M)">
+              <svg class="ico-music-on" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 18V5l12-2v13"></path>
+                <circle cx="6" cy="18" r="3"></circle>
+                <circle cx="18" cy="16" r="3"></circle>
+              </svg>
+              <svg class="ico-music-off hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 18V5l12-2v7"></path>
+                <circle cx="6" cy="18" r="3"></circle>
+                <line x1="3" y1="3" x2="21" y2="21" stroke="#dc2626" stroke-width="2.8"></line>
+              </svg>
+              <span class="music-hud-lbl" id="music-hud-lbl">Music</span>
             </button>
-            <button type="button" class="pill-btn slate" id="btn-routes-top" aria-label="West Africa stops">
-              <span>🗺️</span><span>Stops</span>
+            <button type="button" class="pill-btn menu-hud-btn" id="btn-menu" aria-label="Open Game Menu and Settings" aria-expanded="false" aria-controls="settings-drawer" title="Menu &amp; Settings">
+              <span aria-hidden="true">⚙️</span><span class="menu-hud-lbl">Menu</span>
             </button>
-            <button type="button" class="pill-btn amber" id="btn-camera-top" aria-label="Open Travel Camera Studio">
-              <span>📸</span><span>Camera</span>
-            </button>
-            <button type="button" class="pill-btn amber" id="btn-album-top" aria-label="Travel Memory Album &amp; Leaderboard">
-              <span>🏆</span><span>Album</span>
-            </button>
-            <button type="button" class="pill-btn cream" id="btn-dev" aria-label="Open the sponsor mock">Dev</button>
-            <button type="button" class="pill-btn cream" id="btn-photo" aria-label="Save a share card on this device">Photo</button>
-            <button type="button" class="pill-btn cream" id="btn-pause" aria-label="Pause">Pause</button>
-            <button type="button" class="pill-btn cream" id="btn-restart" aria-label="Restart">Restart</button>
-            <button type="button" class="pill-btn horn-top" id="btn-horn" aria-label="Horn (H)">📯</button>
           </div>
         </div>
 
+        <!-- Lightweight GPU-composited road compass (replaces per-frame 2D full-screen canvas clear) -->
+        <div id="hud-compass" class="hud-compass hidden" aria-hidden="true">
+          <svg id="hud-compass-arrow" class="hc-arrow" width="22" height="22" viewBox="-12 -13 24 24">
+            <path d="M0 -11 L9 8 L0 4 L-9 8 Z" fill="#46d27a" stroke="#14233b" stroke-width="2.4" stroke-linejoin="round"/>
+          </svg>
+          <span id="hud-compass-lbl" class="hc-lbl"></span>
+        </div>
+
         <!-- Live Cancer & Autism SAMPLE Donation Scoreboard + Pink Cancer & Blue Autism Tokens + Regional Song -->
-        <div class="charity-board slab" id="charity">
+        <div class="charity-board slab mobile-collapsed" id="charity">
           <div class="cb-head">
             <span class="cb-tag">🎗️ Cancer &amp; 🧩 Autism Card</span>
             <span class="cb-coins" id="m-coins" title="Pink Cancer Coins · Blue Autism Coins · Awareness Points">💗 0 · 💙 0 · ✨ 0</span>
@@ -719,6 +741,124 @@ export function mountHud(root: HTMLElement): Hud {
             <button type="button" class="cause-chip" data-cause="autism" title="Route extras to Autism Support">💙 Autism</button>
           </div>
           <div class="cb-music" id="cb-music">🎵 NG: Lagos Afro-House (CC-Free)</div>
+        </div>
+
+        <!-- Unified Compact Settings & Secondary Features Drawer -->
+        <div id="settings-drawer" class="menu-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="menu-drawer-title">
+          <div class="menu-sheet slab">
+            <header class="ms-head">
+              <div>
+                <div class="ms-kicker">RIDE CHIDIMA · LAGOS → DAKAR</div>
+                <h2 id="menu-drawer-title" class="ms-title">Menu &amp; Settings</h2>
+              </div>
+              <button type="button" id="btn-menu-resume" class="ms-resume">Resume ▶︎</button>
+            </header>
+
+            <!-- Live Trip & Crew Status Strip -->
+            <section class="ms-status" aria-label="Trip and crew status">
+              <div class="ms-pills">
+                <span class="ms-badge" id="ms-day-clock">DAY 1 · 7:30 AM</span>
+                <span class="ms-badge" id="ms-cash-health">💰 $1,200 · 🔧 100%</span>
+              </div>
+              <div class="crew-slab ms-crew" id="m-crew-box">
+                <div class="crew-head" id="m-crew">Chidima driving</div>
+                <div class="driver-bars">
+                  <div class="d-row" id="row-chidima"><span>Chidima</span><div class="bar"><i id="f-chidima"></i></div><b id="v-chidima">100</b></div>
+                  <div class="d-row" id="row-uju"><span>Uju</span><div class="bar"><i id="f-uju"></i></div><b id="v-uju">100</b></div>
+                </div>
+              </div>
+              <div class="ms-vitals-row">
+                <span id="m-morale">Morale 70</span>
+                <span id="m-stamina">Stamina 80</span>
+                <span id="m-fatigue">Driver 100%</span>
+                <span id="m-stomach">Stomach 30</span>
+              </div>
+              <div class="campaign compact-hide"><span id="m-camp"></span><div class="bar"><span id="m-bar"></span></div></div>
+            </section>
+
+            <!-- Secondary Game Features Grid (comfortable >=44px tap targets) -->
+            <section class="ms-section">
+              <h3 class="ms-sec-title">Trip Features &amp; Tools</h3>
+              <div class="ms-grid">
+                <button type="button" class="ms-tile amber" id="btn-pads">
+                  <span class="ms-ico">🎮</span>
+                  <span class="ms-lbl" id="pads-lbl">Controls</span>
+                </button>
+                <button type="button" class="ms-tile amber" id="btn-camera-top">
+                  <span class="ms-ico">📸</span>
+                  <span class="ms-lbl">Camera Studio</span>
+                </button>
+                <button type="button" class="ms-tile amber" id="btn-album-top">
+                  <span class="ms-ico">🏆</span>
+                  <span class="ms-lbl">Memory Album</span>
+                </button>
+                <button type="button" class="ms-tile slate" id="btn-routes-top">
+                  <span class="ms-ico">🗺️</span>
+                  <span class="ms-lbl">11-Country Stops</span>
+                </button>
+                <button type="button" class="ms-tile gold" id="btn-menu-store">
+                  <span class="ms-ico">🪙</span>
+                  <span class="ms-lbl">Coin Store</span>
+                </button>
+                <button type="button" class="ms-tile cream" id="btn-photo">
+                  <span class="ms-ico">🖼️</span>
+                  <span class="ms-lbl">Save Share Card</span>
+                </button>
+              </div>
+            </section>
+
+            <!-- Audio Channels: Independent Music (with slider), Voices, and Engine/SFX -->
+            <section class="ms-section">
+              <h3 class="ms-sec-title">Sound &amp; Volume</h3>
+              <div class="ms-audio-list">
+                <div class="ms-audio-row">
+                  <button type="button" id="set-music-toggle" class="ms-toggle on" aria-pressed="true">🎵 Music: ON</button>
+                  <input type="range" id="set-music-vol" class="ms-slider" min="0" max="100" step="5" value="100" aria-label="Music volume" />
+                  <span id="set-music-pct" class="ms-pct">100%</span>
+                </div>
+                <div class="ms-track-now" id="set-music-track">🎵 Nigeria · Lagos Afro-Pop</div>
+                <div class="ms-audio-row">
+                  <button type="button" id="set-voice-toggle" class="ms-toggle on" aria-pressed="true">🗣️ Voices: ON</button>
+                  <input type="range" id="set-voice-vol" class="ms-slider" min="0" max="100" step="5" value="100" aria-label="Character voice volume" />
+                  <span id="set-voice-pct" class="ms-pct">100%</span>
+                </div>
+                <div class="ms-audio-row">
+                  <button type="button" id="set-sfx-toggle" class="ms-toggle on" aria-pressed="true">🔊 Engine &amp; SFX: ON</button>
+                  <input type="range" id="set-sfx-vol" class="ms-slider" min="0" max="100" step="5" value="100" aria-label="Engine and sound effects volume" />
+                  <span id="set-sfx-pct" class="ms-pct">100%</span>
+                </div>
+              </div>
+            </section>
+
+            <!-- Graphics Quality & Auto Weather -->
+            <section class="ms-section">
+              <h3 class="ms-sec-title">Graphics &amp; Weather</h3>
+              <div class="ms-gfx-row" role="radiogroup" aria-label="Graphics quality">
+                <button type="button" class="ms-seg on" data-gfx="auto">Auto</button>
+                <button type="button" class="ms-seg" data-gfx="smooth">Smooth</button>
+                <button type="button" class="ms-seg" data-gfx="balanced">Balanced</button>
+                <button type="button" class="ms-seg" data-gfx="high">High</button>
+              </div>
+              <div class="ms-weather-row">
+                <button type="button" id="set-weather-auto" class="ms-toggle on" aria-pressed="true">🌦️ Auto Weather: ON</button>
+                <button type="button" id="btn-menu-help" class="ms-toggle">❓ Help &amp; Controls</button>
+              </div>
+              <div id="menu-help-box" class="ms-help hidden">
+                <p><b>Driving:</b> Slide the Trotro Pad (or choose Joystick, Pedals, Wheel, or Arrows in Controls). Tap <b>🔄</b> to swap between Chidima (faster) and Uju (saves fuel) when stopped.</p>
+                <p><b>Actions:</b> <b>⚡</b> Turbo · <b>📯</b> Horn · <b>🦘</b> Hop high coins · <b>▼</b> Brake/Reverse · <b>↶</b> 3-Point U-Turn · <b>👋</b> Wave to fans for +$20!</p>
+                <p><b>Music Button:</b> Tap the <b>🎵</b> button on the top HUD anytime while driving to mute/unmute background music instantly without affecting engine, voices, or SFX.</p>
+              </div>
+            </section>
+
+            <!-- Footer Actions: Credits, Pause, Restart (2-tap confirm), Dev -->
+            <footer class="ms-foot">
+              <button type="button" class="ms-foot-btn" id="btn-menu-credits">ℹ️ Credits &amp; About</button>
+              <button type="button" class="ms-foot-btn" id="btn-pause">⏸️ Pause Road</button>
+              <button type="button" class="ms-foot-btn warn" id="btn-restart">🔄 Restart in Lagos</button>
+              <button type="button" class="ms-foot-btn" id="btn-dev" aria-label="Open the sponsor mock">🧪 Dev</button>
+              <button type="button" class="hidden" id="btn-horn" aria-label="Horn (H)">📯</button>
+            </footer>
+          </div>
         </div>
 
         <!-- Pop-Up Roadside Wave Button (appears when people wave on the roadside!) -->
@@ -1011,6 +1151,19 @@ export function mountHud(root: HTMLElement): Hud {
   let steer: SteerMode = 'circle';
   let drive: DriveMode = 'auto';
   let pickerOpen = false;
+  let menuOpen = false;
+  let restartConfirmUntil = 0;
+  let restartConfirmTimer = 0;
+  let hudCanvasDirty = false;
+  let lastMapZ = -1e9;
+  let lastMapHeading = -1e9;
+  const textMemo = new WeakMap<Element, string>();
+  function setText(el: Element | null, next: string): void {
+    if (!el || textMemo.get(el) === next) return;
+    textMemo.set(el, next);
+    el.textContent = next;
+  }
+
   let onStart: Hud['onStart'] = () => {};
   let onConfigChange: Hud['onConfigChange'] = () => {};
   let onAutoDriveToggle: Hud['onAutoDriveToggle'] = () => {};
@@ -1022,6 +1175,17 @@ export function mountHud(root: HTMLElement): Hud {
   let onChoice: Hud['onChoice'] = () => {};
   let onPause: Hud['onPause'] = () => {};
   let onRestart: Hud['onRestart'] = () => {};
+  let onMusicToggle: Hud['onMusicToggle'] = () => {};
+  let onMusicVolChange: Hud['onMusicVolChange'] = () => {};
+  let onVoiceToggle: Hud['onVoiceToggle'] = () => {};
+  let onVoiceVolChange: Hud['onVoiceVolChange'] = () => {};
+  let onSfxToggle: Hud['onSfxToggle'] = () => {};
+  let onSfxVolChange: Hud['onSfxVolChange'] = () => {};
+  let onWeatherAutoToggle: Hud['onWeatherAutoToggle'] = () => {};
+  let onGraphicsQualityChange: Hud['onGraphicsQualityChange'] = () => {};
+  let onCoinStoreOpen: Hud['onCoinStoreOpen'] = () => {};
+  let onCreditsOpen: Hud['onCreditsOpen'] = () => {};
+  let onMenuOpenChange: Hud['onMenuOpenChange'] = () => {};
   let toastTimer = 0;
   let chipTimer = 0;
   let polaroidTimer = 0;
@@ -1167,8 +1331,107 @@ export function mountHud(root: HTMLElement): Hud {
       onStart(steer, drive, true);
     }
   });
+  const menuDrawer = root.querySelector('#settings-drawer') as HTMLElement;
+  const menuBtn = root.querySelector('#btn-menu') as HTMLButtonElement;
+  const restartBtn = root.querySelector('#btn-restart') as HTMLButtonElement;
+
+  function resetRestartConfirm(): void {
+    restartConfirmUntil = 0;
+    window.clearTimeout(restartConfirmTimer);
+    restartBtn.textContent = '🔄 Restart in Lagos';
+    restartBtn.classList.remove('confirming');
+  }
+
+  function openMenu(): void {
+    if (menuOpen) return;
+    menuOpen = true;
+    resetRestartConfirm();
+    menuDrawer.classList.remove('hidden');
+    menuBtn.setAttribute('aria-expanded', 'true');
+    onMenuOpenChange(true);
+  }
+
+  function closeMenu(): void {
+    if (!menuOpen) return;
+    menuOpen = false;
+    resetRestartConfirm();
+    menuDrawer.classList.add('hidden');
+    menuBtn.setAttribute('aria-expanded', 'false');
+    onMenuOpenChange(false);
+  }
+
+  menuBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+  menuBtn.addEventListener('click', () => {
+    if (menuOpen) closeMenu();
+    else openMenu();
+  });
+  root.querySelector('#btn-menu-resume')!.addEventListener('click', () => closeMenu());
+  menuDrawer.addEventListener('click', (e) => {
+    if (e.target === menuDrawer) closeMenu();
+  });
+
+  // Dedicated HUD Music On/Off Toggle (instant 1-tap while driving, background music ONLY)
+  const musicHudBtn = root.querySelector('#btn-music-hud') as HTMLButtonElement;
+  musicHudBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+  musicHudBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    onMusicToggle();
+  });
+
+  // Collapsible Charity Scoreboard pill on mobile
+  const charityPill = root.querySelector('#btn-charity-pill') as HTMLButtonElement;
+  const charityBoard = root.querySelector('#charity') as HTMLElement;
+  charityPill.addEventListener('pointerdown', (e) => e.stopPropagation());
+  charityPill.addEventListener('click', () => {
+    const expanded = !charityBoard.classList.contains('mobile-expanded');
+    charityBoard.classList.toggle('mobile-expanded', expanded);
+    charityBoard.classList.toggle('mobile-collapsed', !expanded);
+    charityPill.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+  });
+
+  // Settings Drawer audio, graphics, weather, store, credits & help controls
+  root.querySelector('#set-music-toggle')!.addEventListener('click', () => onMusicToggle());
+  root.querySelector('#set-music-vol')!.addEventListener('input', (e) => {
+    const pct = Number((e.target as HTMLInputElement).value);
+    setText(root.querySelector('#set-music-pct'), `${pct}%`);
+    onMusicVolChange(pct / 100);
+  });
+  root.querySelector('#set-voice-toggle')!.addEventListener('click', () => onVoiceToggle());
+  root.querySelector('#set-voice-vol')!.addEventListener('input', (e) => {
+    const pct = Number((e.target as HTMLInputElement).value);
+    setText(root.querySelector('#set-voice-pct'), `${pct}%`);
+    onVoiceVolChange(pct / 100);
+  });
+  root.querySelector('#set-sfx-toggle')!.addEventListener('click', () => onSfxToggle());
+  root.querySelector('#set-sfx-vol')!.addEventListener('input', (e) => {
+    const pct = Number((e.target as HTMLInputElement).value);
+    setText(root.querySelector('#set-sfx-pct'), `${pct}%`);
+    onSfxVolChange(pct / 100);
+  });
+  root.querySelectorAll<HTMLButtonElement>('[data-gfx]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const q = (btn.dataset.gfx as 'auto' | 'smooth' | 'balanced' | 'high') || 'auto';
+      onGraphicsQualityChange(q);
+    });
+  });
+  root.querySelector('#set-weather-auto')!.addEventListener('click', () => onWeatherAutoToggle());
+  root.querySelector('#btn-menu-help')!.addEventListener('click', () => {
+    root.querySelector('#menu-help-box')!.classList.toggle('hidden');
+  });
+  root.querySelector('#btn-menu-store')!.addEventListener('click', () => {
+    closeMenu();
+    onCoinStoreOpen();
+  });
+  root.querySelector('#btn-menu-credits')!.addEventListener('click', () => {
+    closeMenu();
+    onCreditsOpen();
+  });
+
   root.querySelector('#pp-close')!.addEventListener('click', () => closePadPicker());
-  root.querySelector('#btn-pads')!.addEventListener('click', () => openPadPicker());
+  root.querySelector('#btn-pads')!.addEventListener('click', () => {
+    closeMenu();
+    openPadPicker();
+  });
   root.querySelector('#btn-title-pads')!.addEventListener('click', () => openPadPicker());
   root.querySelector('#btn-autodrive')!.addEventListener('click', () => onAutoDriveToggle());
   root.querySelector('#m-fuel')!.addEventListener('click', () => onRefuel());
@@ -1187,6 +1450,7 @@ export function mountHud(root: HTMLElement): Hud {
   });
 
   const showRoutesModal = () => {
+    closeMenu();
     const coreLines = SCENARIOS.map(
       (s) => `<li><b>${s.order}. ${s.title}</b> — ${countryById(s.countryId).name} <span class="tag">${s.confidence}</span></li>`,
     ).join('');
@@ -1211,14 +1475,37 @@ export function mountHud(root: HTMLElement): Hud {
     });
   };
 
-  root.querySelector('#btn-pause')!.addEventListener('click', () => onPause());
-  root.querySelector('#btn-restart')!.addEventListener('click', () => onRestart());
+  root.querySelector('#btn-pause')!.addEventListener('click', () => {
+    closeMenu();
+    onPause();
+  });
+  restartBtn.addEventListener('click', () => {
+    const now = performance.now();
+    if (now > restartConfirmUntil) {
+      restartConfirmUntil = now + 3800;
+      restartBtn.textContent = '⚠️ Tap again to Restart';
+      restartBtn.classList.add('confirming');
+      window.clearTimeout(restartConfirmTimer);
+      restartConfirmTimer = window.setTimeout(() => resetRestartConfirm(), 3800);
+      return;
+    }
+    resetRestartConfirm();
+    closeMenu();
+    onRestart();
+  });
   root.querySelector('#btn-start')!.addEventListener('click', () => onStart(steer, drive, true));
   root.querySelector('#btn-continue')!.addEventListener('click', () => onStart(steer, drive, false));
   root.querySelector('#btn-journey')!.addEventListener('click', showRoutesModal);
   root.querySelector('#btn-routes-top')!.addEventListener('click', showRoutesModal);
-  root.querySelector('#btn-camera-top')!.addEventListener('click', () => onCameraOpen());
-  root.querySelector('#btn-album-top')!.addEventListener('click', () => onAlbumOpen());
+  root.querySelector('#btn-camera-top')!.addEventListener('click', () => {
+    closeMenu();
+    onCameraOpen();
+  });
+  root.querySelector('#btn-album-top')!.addEventListener('click', () => {
+    closeMenu();
+    onAlbumOpen();
+  });
+  root.querySelector('#btn-photo')!.addEventListener('click', () => closeMenu());
 
   function showCard(card: CardModel): void {
     const el = root.querySelector('#card') as HTMLElement;
@@ -1385,18 +1672,28 @@ export function mountHud(root: HTMLElement): Hud {
       stage.classList.toggle('shot', hidden);
     },
     setStats: (state, kmh, where) => {
-      root.querySelector('#m-day')!.textContent = formatDay(state.day);
-      root.querySelector('#m-clock')!.textContent = formatClock(state.minutes);
-      root.querySelector('#m-cash')!.textContent = `💰 ${formatUsd(state.cash)}`;
+      const dayTxt = formatDay(state.day);
+      const clockTxt = formatClock(state.minutes);
+      const cashTxt = `💰 ${formatUsd(state.cash)}`;
+      const healthNum = Math.round(state.health);
+      const healthTxt = `🔧 ${healthNum}%`;
+      setText(root.querySelector('#m-day'), dayTxt);
+      setText(root.querySelector('#m-clock'), clockTxt);
+      setText(root.querySelector('#m-cash'), cashTxt);
+      setText(root.querySelector('#m-health'), healthTxt);
+      setText(root.querySelector('#ms-day-clock'), `${dayTxt} · ${clockTxt}`);
+      setText(root.querySelector('#ms-cash-health'), `${cashTxt} · ${healthTxt}`);
+
       const fuelEl = root.querySelector('#m-fuel') as HTMLElement;
       const roundedFuel = Math.round(state.fuel);
-      fuelEl.textContent =
+      setText(
+        fuelEl,
         roundedFuel >= TANK_LITRES
-          ? `⛽ ${roundedFuel}/${TANK_LITRES} litres (Full)`
-          : `⛽ ${roundedFuel}/${TANK_LITRES} litres · Fill`;
+          ? `⛽ ${roundedFuel}L`
+          : `⛽ ${roundedFuel}L · Fill`,
+      );
       fuelEl.classList.toggle('low', state.fuel < 55 && state.fuel >= 22);
       fuelEl.classList.toggle('crit', state.fuel < 22);
-      root.querySelector('#m-health')!.textContent = `🔧 ${Math.round(state.health)}%`;
 
       const crew = state.crew;
       const isUju = crew?.driverId === 'uju';
@@ -1406,35 +1703,42 @@ export function mountHud(root: HTMLElement): Hud {
       const ujuFatigue = Math.round(crew?.uju.fatigue ?? 100);
       const activeFatigue = isUju ? ujuFatigue : chidimaFatigue;
 
-      root.querySelector('#m-crew')!.textContent = `${driving} (${styleHint})`;
+      setText(root.querySelector('#swap-driver-short'), driving);
+      setText(root.querySelector('#m-crew'), `${driving} (${styleHint})`);
       root.querySelector('#row-chidima')!.classList.toggle('active', !isUju);
       root.querySelector('#row-uju')!.classList.toggle('active', isUju);
 
-      const fc = root.querySelector('#f-chidima') as HTMLElement;
-      fc.style.width = `${chidimaFatigue}%`;
-      fc.style.background = barColor(chidimaFatigue);
-      root.querySelector('#v-chidima')!.textContent = String(chidimaFatigue);
+      if (menuOpen) {
+        const fc = root.querySelector('#f-chidima') as HTMLElement;
+        fc.style.width = `${chidimaFatigue}%`;
+        fc.style.background = barColor(chidimaFatigue);
+        setText(root.querySelector('#v-chidima'), String(chidimaFatigue));
 
-      const fu = root.querySelector('#f-uju') as HTMLElement;
-      fu.style.width = `${ujuFatigue}%`;
-      fu.style.background = barColor(ujuFatigue);
-      root.querySelector('#v-uju')!.textContent = String(ujuFatigue);
+        const fu = root.querySelector('#f-uju') as HTMLElement;
+        fu.style.width = `${ujuFatigue}%`;
+        fu.style.background = barColor(ujuFatigue);
+        setText(root.querySelector('#v-uju'), String(ujuFatigue));
+
+        setText(root.querySelector('#m-camp'), campaignLabel(state.campaign));
+        const pct = Math.min(100, (state.campaign / 1_000_000) * 100);
+        (root.querySelector('#m-bar') as HTMLElement).style.width = `${Math.max(0.7, pct)}%`;
+      }
 
       vignette.classList.toggle('tired', activeFatigue < 15);
-
-      root.querySelector('#m-camp')!.textContent = campaignLabel(state.campaign);
-      const pct = Math.min(100, (state.campaign / 1_000_000) * 100);
-      (root.querySelector('#m-bar') as HTMLElement).style.width = `${Math.max(0.7, pct)}%`;
-      root.querySelector('#m-speed')!.textContent = String(Math.round(kmh));
-      root.querySelector('#m-where')!.textContent = `${countryById(state.countryId).short} · ${where}`;
+      setText(root.querySelector('#m-speed'), String(Math.round(kmh)));
+      setText(root.querySelector('#m-where'), `${countryById(state.countryId).short} · ${where}`);
     },
     setVitals: (morale, stamina, fatigue, stomach) => {
-      root.querySelector('#m-morale')!.textContent = `Morale ${Math.round(morale)}`;
-      root.querySelector('#m-stamina')!.textContent = `Stamina ${Math.round(stamina)}`;
-      root.querySelector('#m-fatigue')!.textContent = `Driver ${Math.round(fatigue)}%`;
-      root.querySelector('#m-stomach')!.textContent = `Stomach ${Math.round(stomach)}`;
+      if (!menuOpen) return;
+      setText(root.querySelector('#m-morale'), `Morale ${Math.round(morale)}`);
+      setText(root.querySelector('#m-stamina'), `Stamina ${Math.round(stamina)}`);
+      setText(root.querySelector('#m-fatigue'), `Driver ${Math.round(fatigue)}%`);
+      setText(root.querySelector('#m-stomach'), `Stomach ${Math.round(stomach)}`);
     },
     drawMap: (z, goal, _fuelZ, heading = 0) => {
+      if (Math.abs(z - lastMapZ) < 1.5 && Math.abs(heading - lastMapHeading) < 0.04) return;
+      lastMapZ = z;
+      lastMapHeading = heading;
       const canvas = root.querySelector('#minimap') as HTMLCanvasElement;
       const g = canvas.getContext('2d');
       if (!g) return;
@@ -1484,6 +1788,29 @@ export function mountHud(root: HTMLElement): Hud {
       g.restore();
     },
     drawCircleOverlay: (stick, compass = null) => {
+      // Update GPU-composited compass DOM node with zero synchronous layout queries or full-screen 2D canvas clears!
+      const compassWrap = root.querySelector('#hud-compass') as HTMLElement | null;
+      if (compassWrap) {
+        const showCompass = Boolean(compass && !menuOpen);
+        compassWrap.classList.toggle('hidden', !showCompass);
+        if (showCompass && compass) {
+          const arrow = root.querySelector('#hud-compass-arrow') as HTMLElement | null;
+          if (arrow) arrow.style.transform = `rotate(${compass.angle.toFixed(3)}rad)`;
+          setText(root.querySelector('#hud-compass-lbl'), compass.label);
+        }
+      }
+
+      const nowMs = performance.now();
+      const needCanvas = Boolean(stick) || nowMs < hudWaveUntil;
+      if (!needCanvas) {
+        if (hudCanvasDirty) {
+          const g = hudCanvas.getContext('2d');
+          g?.clearRect(0, 0, hudCanvas.width, hudCanvas.height);
+          hudCanvasDirty = false;
+        }
+        return;
+      }
+
       const w = view.clientWidth || window.innerWidth;
       const h = view.clientHeight || window.innerHeight;
       if (hudCanvas.width !== w || hudCanvas.height !== h) {
@@ -1493,47 +1820,9 @@ export function mountHud(root: HTMLElement): Hud {
       const g = hudCanvas.getContext('2d');
       if (!g) return;
       g.clearRect(0, 0, w, h);
-
-      const topBar = root.querySelector('#top-hud-bar') as HTMLElement | null;
-      const topBottom = topBar ? topBar.offsetTop + topBar.offsetHeight : 44;
-      const boardEl = root.querySelector('#charity') as HTMLElement | null;
-      if (boardEl) boardEl.style.top = `${topBottom + 6}px`;
-      if (compass) {
-        const narrow = w < 680;
-        const boardRect = boardEl ? boardEl.getBoundingClientRect() : null;
-        const cy = narrow
-          ? Math.max((boardRect?.bottom ?? topBottom + 110) + 18, topBottom + 20)
-          : Math.max(58, topBottom + 18);
-        const cx = narrow ? w * 0.5 : w * 0.5;
-        g.save();
-        g.translate(cx, cy);
-        g.rotate(compass.angle);
-        g.fillStyle = '#46d27a';
-        g.strokeStyle = '#14233b';
-        g.lineWidth = 2.5;
-        g.beginPath();
-        g.moveTo(0, -11);
-        g.lineTo(9, 8);
-        g.lineTo(0, 4);
-        g.lineTo(-9, 8);
-        g.closePath();
-        g.fill();
-        g.stroke();
-        g.restore();
-
-        g.save();
-        g.font = '800 10px system-ui, sans-serif';
-        g.textAlign = 'center';
-        g.fillStyle = '#14233b';
-        g.strokeStyle = 'rgba(255,248,236,0.88)';
-        g.lineWidth = 2.5;
-        g.strokeText(compass.label, cx, cy + 19);
-        g.fillText(compass.label, cx, cy + 19);
-        g.restore();
-      }
+      hudCanvasDirty = true;
 
       // Animated foreground waving hands emerging at left & right cabin edges when 👋 Wave! is pushed!
-      const nowMs = performance.now();
       if (nowMs < hudWaveUntil) {
         const rem = (hudWaveUntil - nowMs) / 1000;
         const ext = rem > 1.35 ? (1.6 - rem) / 0.25 : rem < 0.25 ? rem / 0.25 : 1;
@@ -1654,24 +1943,28 @@ export function mountHud(root: HTMLElement): Hud {
       }
     },
     setCharity: (cancer, autism, goalCancer, goalAutism) => {
-      root.querySelector('#c-cancer')!.textContent = `$${cancer} SAMPLE`;
-      root.querySelector('#c-autism')!.textContent = `$${autism} SAMPLE`;
+      setText(root.querySelector('#c-cancer'), `$${cancer} SAMPLE`);
+      setText(root.querySelector('#c-autism'), `$${autism} SAMPLE`);
+      setText(root.querySelector('#charity-pill-lbl'), `$${cancer + autism} SAMPLE`);
       (root.querySelector('#b-cancer') as HTMLElement).style.width = `${Math.min(100, (cancer / goalCancer) * 100)}%`;
       (root.querySelector('#b-autism') as HTMLElement).style.width = `${Math.min(100, (autism / goalAutism) * 100)}%`;
     },
     setCoins: (_coins, awareness, pulse = false, pinkCoins = 0, blueCoins = 0) => {
-      root.querySelector('#m-coins')!.textContent = `💗 ${pinkCoins} · 💙 ${blueCoins} · ✨ ${awareness}`;
+      setText(root.querySelector('#m-coins'), `💗 ${pinkCoins} · 💙 ${blueCoins} · ✨ ${awareness}`);
       if (pulse) {
-        const board = root.querySelector('#charity') as HTMLElement;
-        board.classList.remove('pulse');
-        void board.offsetWidth;
-        board.classList.add('pulse');
-        window.setTimeout(() => board.classList.remove('pulse'), 320);
+        for (const sel of ['#charity', '#btn-charity-pill']) {
+          const el = root.querySelector(sel) as HTMLElement | null;
+          if (!el) continue;
+          el.classList.remove('pulse');
+          el.classList.add('pulse');
+          window.setTimeout(() => el.classList.remove('pulse'), 320);
+        }
       }
     },
     setMusicTrackLabel: (label) => {
-      const el = root.querySelector('#cb-music');
-      if (el) el.textContent = `🎵 ${label}`;
+      const clean = label.replace(/^♪\s*/, '');
+      setText(root.querySelector('#cb-music'), `🎵 ${clean}`);
+      setText(root.querySelector('#set-music-track'), `🎵 ${clean}`);
     },
     setCausePick: (cause) => {
       root.querySelectorAll<HTMLButtonElement>('[data-cause]').forEach((b) => {
@@ -1728,7 +2021,7 @@ export function mountHud(root: HTMLElement): Hud {
     setAutoDriveVisual: (on) => {
       const btn = root.querySelector('#btn-autodrive') as HTMLButtonElement;
       const lbl = root.querySelector('#autodrive-lbl') as HTMLElement;
-      lbl.textContent = `Auto-Drive: ${on ? 'ON' : 'OFF'}`;
+      setText(lbl, `Auto: ${on ? 'ON' : 'OFF'}`);
       btn.classList.toggle('auto-on', on);
     },
     setTurboVisual: (on) => {
@@ -1755,6 +2048,54 @@ export function mountHud(root: HTMLElement): Hud {
     openPadPicker,
     closePadPicker,
     isPickerOpen: () => pickerOpen,
+    openMenu,
+    closeMenu,
+    isMenuOpen: () => menuOpen,
+    syncSettingsUi: (prefs) => {
+      const musicOn = !prefs.musicMuted;
+      musicHudBtn.classList.toggle('music-on', musicOn);
+      musicHudBtn.classList.toggle('music-off', !musicOn);
+      musicHudBtn.setAttribute('aria-pressed', prefs.musicMuted ? 'true' : 'false');
+      musicHudBtn.setAttribute('aria-label', musicOn ? 'Mute background music' : 'Turn background music on');
+      musicHudBtn.querySelector('.ico-music-on')?.classList.toggle('hidden', !musicOn);
+      musicHudBtn.querySelector('.ico-music-off')?.classList.toggle('hidden', musicOn);
+      setText(root.querySelector('#music-hud-lbl'), musicOn ? 'Music' : 'Muted');
+
+      const setMusicBtn = root.querySelector('#set-music-toggle') as HTMLButtonElement;
+      setMusicBtn.classList.toggle('on', musicOn);
+      setMusicBtn.setAttribute('aria-pressed', musicOn ? 'true' : 'false');
+      setText(setMusicBtn, `🎵 Music: ${musicOn ? 'ON' : 'OFF'}`);
+      const mPct = Math.round(prefs.musicVol * 100);
+      (root.querySelector('#set-music-vol') as HTMLInputElement).value = String(mPct);
+      setText(root.querySelector('#set-music-pct'), `${mPct}%`);
+
+      const voiceOn = !prefs.voiceMuted;
+      const setVoiceBtn = root.querySelector('#set-voice-toggle') as HTMLButtonElement;
+      setVoiceBtn.classList.toggle('on', voiceOn);
+      setVoiceBtn.setAttribute('aria-pressed', voiceOn ? 'true' : 'false');
+      setText(setVoiceBtn, `🗣️ Voices: ${voiceOn ? 'ON' : 'OFF'}`);
+      const vPct = Math.round(prefs.voiceVol * 100);
+      (root.querySelector('#set-voice-vol') as HTMLInputElement).value = String(vPct);
+      setText(root.querySelector('#set-voice-pct'), `${vPct}%`);
+
+      const sfxOn = !prefs.sfxMuted;
+      const setSfxBtn = root.querySelector('#set-sfx-toggle') as HTMLButtonElement;
+      setSfxBtn.classList.toggle('on', sfxOn);
+      setSfxBtn.setAttribute('aria-pressed', sfxOn ? 'true' : 'false');
+      setText(setSfxBtn, `🔊 Engine & SFX: ${sfxOn ? 'ON' : 'OFF'}`);
+      const sPct = Math.round(prefs.sfxVol * 100);
+      (root.querySelector('#set-sfx-vol') as HTMLInputElement).value = String(sPct);
+      setText(root.querySelector('#set-sfx-pct'), `${sPct}%`);
+
+      const wxBtn = root.querySelector('#set-weather-auto') as HTMLButtonElement;
+      wxBtn.classList.toggle('on', prefs.weatherAuto);
+      wxBtn.setAttribute('aria-pressed', prefs.weatherAuto ? 'true' : 'false');
+      setText(wxBtn, `🌦️ Auto Weather: ${prefs.weatherAuto ? 'ON' : 'OFF'}`);
+
+      root.querySelectorAll<HTMLButtonElement>('[data-gfx]').forEach((b) => {
+        b.classList.toggle('on', b.dataset.gfx === prefs.graphicsQuality);
+      });
+    },
     pads: {
       arrowUp: root.querySelector('#arr-up') as HTMLButtonElement,
       arrowDown: root.querySelector('#arr-down') as HTMLButtonElement,
@@ -1858,6 +2199,72 @@ export function mountHud(root: HTMLElement): Hud {
     },
     get onRestart() {
       return onRestart;
+    },
+    set onMusicToggle(fn) {
+      onMusicToggle = fn;
+    },
+    get onMusicToggle() {
+      return onMusicToggle;
+    },
+    set onMusicVolChange(fn) {
+      onMusicVolChange = fn;
+    },
+    get onMusicVolChange() {
+      return onMusicVolChange;
+    },
+    set onVoiceToggle(fn) {
+      onVoiceToggle = fn;
+    },
+    get onVoiceToggle() {
+      return onVoiceToggle;
+    },
+    set onVoiceVolChange(fn) {
+      onVoiceVolChange = fn;
+    },
+    get onVoiceVolChange() {
+      return onVoiceVolChange;
+    },
+    set onSfxToggle(fn) {
+      onSfxToggle = fn;
+    },
+    get onSfxToggle() {
+      return onSfxToggle;
+    },
+    set onSfxVolChange(fn) {
+      onSfxVolChange = fn;
+    },
+    get onSfxVolChange() {
+      return onSfxVolChange;
+    },
+    set onWeatherAutoToggle(fn) {
+      onWeatherAutoToggle = fn;
+    },
+    get onWeatherAutoToggle() {
+      return onWeatherAutoToggle;
+    },
+    set onGraphicsQualityChange(fn) {
+      onGraphicsQualityChange = fn;
+    },
+    get onGraphicsQualityChange() {
+      return onGraphicsQualityChange;
+    },
+    set onCoinStoreOpen(fn) {
+      onCoinStoreOpen = fn;
+    },
+    get onCoinStoreOpen() {
+      return onCoinStoreOpen;
+    },
+    set onCreditsOpen(fn) {
+      onCreditsOpen = fn;
+    },
+    get onCreditsOpen() {
+      return onCreditsOpen;
+    },
+    set onMenuOpenChange(fn) {
+      onMenuOpenChange = fn;
+    },
+    get onMenuOpenChange() {
+      return onMenuOpenChange;
     },
   };
   return api;

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export interface Person {
   group: THREE.Group;
@@ -8,6 +9,73 @@ export interface Person {
   waver?: boolean;
   baseY?: number;
   excitedUntil?: number;
+}
+
+const PERSON_VC_MAT = new THREE.MeshStandardMaterial({
+  vertexColors: true,
+  roughness: 0.6,
+  side: THREE.DoubleSide,
+});
+
+function bakeVertexColoredSubtree(container: THREE.Object3D, exclude: ReadonlySet<THREE.Object3D> = new Set()): void {
+  container.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(container.matrixWorld).invert();
+  const rel = new THREE.Matrix4();
+  const toMerge: THREE.Mesh[] = [];
+  const geos: THREE.BufferGeometry[] = [];
+  const col = new THREE.Color();
+
+  const walk = (node: THREE.Object3D): void => {
+    if (exclude.has(node)) return;
+    const mesh = node as THREE.Mesh;
+    if (mesh.isMesh && mesh.children.length === 0) {
+      const mat = mesh.material as THREE.MeshStandardMaterial;
+      if (
+        mat &&
+        !Array.isArray(mat) &&
+        !mat.map &&
+        !mat.transparent &&
+        (!mat.emissive || (mat.emissive.r === 0 && mat.emissive.g === 0 && mat.emissive.b === 0) || mat.emissiveIntensity === 0)
+      ) {
+        let g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+        for (const k of Object.keys(g.attributes)) {
+          if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+        }
+        if (!g.attributes.normal) g.computeVertexNormals();
+        rel.multiplyMatrices(inv, mesh.matrixWorld);
+        g.applyMatrix4(rel);
+        col.copy(mat.color);
+        const count = g.attributes.position.count;
+        const colors = new Float32Array(count * 3);
+        for (let i = 0; i < count; i++) {
+          colors[i * 3] = col.r;
+          colors[i * 3 + 1] = col.g;
+          colors[i * 3 + 2] = col.b;
+        }
+        g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+        g.clearGroups();
+        geos.push(g);
+        toMerge.push(mesh);
+        return;
+      }
+    }
+    for (const child of node.children) walk(child);
+  };
+
+  for (const child of [...container.children]) walk(child);
+  if (geos.length < 2) {
+    for (const g of geos) g.dispose();
+    return;
+  }
+  const merged = mergeGeometries(geos, false);
+  for (const g of geos) g.dispose();
+  if (!merged) return;
+  merged.computeBoundingSphere();
+  for (const m of toMerge) m.parent?.remove(m);
+  const out = new THREE.Mesh(merged, PERSON_VC_MAT);
+  out.castShadow = true;
+  out.receiveShadow = true;
+  container.add(out);
 }
 
 const SKIN = [0x8d5524, 0x6b3e26, 0xb6763c, 0x4a312c, 0x9f6234, 0x744225];
@@ -208,11 +276,16 @@ export function makePerson(
   arm.add(sleeve, forearm, palm);
 
   group.add(armL, arm);
+  const bodyExcludes = new Set<THREE.Object3D>([armL, arm]);
   if (opts?.showWaveTag) {
     const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.34), getWaveBadgeMat());
     tag.position.set(0, 2.04, 0);
     group.add(tag);
+    bodyExcludes.add(tag);
   }
+  bakeVertexColoredSubtree(armL);
+  bakeVertexColoredSubtree(arm);
+  bakeVertexColoredSubtree(group, bodyExcludes);
   group.traverse((obj: THREE.Object3D) => {
     const mesh = obj as THREE.Mesh;
     if (mesh.isMesh) {
@@ -223,8 +296,17 @@ export function makePerson(
   return { group, arm, armL, phase, waver: true };
 }
 
-export function wavePeople(people: Person[], time: number): void {
+export function wavePeople(people: Person[], time: number, focusZ?: number, viewRadius = 240): void {
+  const cullByZ = focusZ !== undefined;
+  const minZ = cullByZ ? focusZ - 110 : -Infinity;
+  const maxZ = cullByZ ? focusZ + viewRadius + 55 : Infinity;
   for (const person of people) {
+    if (cullByZ) {
+      const wz = person.group.position.z;
+      const inRange = wz >= minZ && wz <= maxZ;
+      if (person.group.visible !== inRange) person.group.visible = inRange;
+      if (!inRange) continue;
+    }
     if (person.waver) {
       if (person.baseY === undefined) person.baseY = person.group.position.y;
       const excited = (person.excitedUntil ?? 0) > time;
@@ -293,7 +375,26 @@ function officerBadgeTexture(label: string, bg: string, fg: string): THREE.Canva
   return tex;
 }
 
-/** Uniformed 3D West African Customs, Immigration, or Border Guard Officer with peaked cap, gold badge, hi-vis sash, clipboard, and two-sided overhead role tag. */
+const officerTagMatCache = new Map<string, THREE.MeshStandardMaterial>();
+function getOfficerTagMat(role: 'customs' | 'immigration' | 'guard'): THREE.MeshStandardMaterial {
+  let m = officerTagMatCache.get(role);
+  if (m) return m;
+  const tagText = role === 'customs' ? '👮 CUSTOMS' : role === 'immigration' ? '🛂 IMMIGRATION' : '🛑 BORDER';
+  const tagTex = officerBadgeTexture(
+    tagText,
+    role === 'customs' ? '#0f172a' : role === 'immigration' ? '#064e3b' : '#7c2d12',
+    '#fde047',
+  );
+  m = new THREE.MeshStandardMaterial({
+    map: tagTex,
+    emissive: 0xffffff,
+    emissiveMap: tagTex,
+    emissiveIntensity: 0.45,
+    side: THREE.FrontSide,
+  });
+  officerTagMatCache.set(role, m);
+  return m;
+}
 export function makeCustomsOfficer(
   role: 'customs' | 'immigration' | 'guard',
   phase: number,
@@ -372,19 +473,7 @@ export function makeCustomsOfficer(
   arm.geometry.translate(0, -0.2, 0);
 
   // Overhead two-sided readable tag ("CUSTOMS" / "IMMIGRATION" / "BORDER")
-  const tagText = role === 'customs' ? '👮 CUSTOMS' : role === 'immigration' ? '🛂 IMMIGRATION' : '🛑 BORDER';
-  const tagTex = officerBadgeTexture(
-    tagText,
-    role === 'customs' ? '#0f172a' : role === 'immigration' ? '#064e3b' : '#7c2d12',
-    '#fde047',
-  );
-  const tagMat = new THREE.MeshStandardMaterial({
-    map: tagTex,
-    emissive: 0xffffff,
-    emissiveMap: tagTex,
-    emissiveIntensity: 0.45,
-    side: THREE.FrontSide,
-  });
+  const tagMat = getOfficerTagMat(role);
   const tagGroup = new THREE.Group();
   tagGroup.position.y = 2.02;
   const tagFront = new THREE.Mesh(new THREE.PlaneGeometry(1.18, 0.3), tagMat);
@@ -409,6 +498,7 @@ export function makeCustomsOfficer(
     arm,
     tagGroup,
   );
+  bakeVertexColoredSubtree(group, new Set<THREE.Object3D>([arm, tagGroup]));
   group.traverse((obj: THREE.Object3D) => {
     const mesh = obj as THREE.Mesh;
     if (mesh.isMesh) {

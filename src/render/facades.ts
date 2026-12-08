@@ -19,22 +19,7 @@ export function wallColor(i: number): string {
   return WALLS[Math.abs(i) % WALLS.length];
 }
 
-/**
- * Multi-storey West African building facade with floor bands, 3x3 reflective multi-pane windows,
- * window sills, split AC units, and a ground-floor shopfront with yellow signboard, display windows,
- * and wooden/glass entrance door. Cached per (wall, shop).
- */
-export function facadeTexture(wall: string, shop: string): THREE.CanvasTexture {
-  const title = shop.toUpperCase();
-  const key = `${wall}|${title}`;
-  const hit = cache.get(key);
-  if (hit) return hit;
-
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 512;
-  const g = c.getContext('2d')!;
-
+function paintFacade256x512(g: CanvasRenderingContext2D, wall: string, title: string): void {
   g.fillStyle = wall;
   g.fillRect(0, 0, 256, 512);
 
@@ -113,12 +98,137 @@ export function facadeTexture(wall: string, shop: string): THREE.CanvasTexture {
   g.beginPath();
   g.arc(144, 466, 3.5, 0, Math.PI * 2);
   g.fill();
+}
+
+/**
+ * Multi-storey West African building facade with floor bands, 3x3 reflective multi-pane windows,
+ * window sills, split AC units, and a ground-floor shopfront with yellow signboard, display windows,
+ * and wooden/glass entrance door. Cached per (wall, shop).
+ */
+export function facadeTexture(wall: string, shop: string): THREE.CanvasTexture {
+  const title = shop.toUpperCase();
+  const key = `${wall}|${title}`;
+  const hit = cache.get(key);
+  if (hit) return hit;
+
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 512;
+  paintFacade256x512(c.getContext('2d')!, wall, title);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
   cache.set(key, tex);
   return tex;
+}
+
+export interface FacadeAtlasTile {
+  mat: THREE.MeshStandardMaterial;
+  u0: number;
+  v0: number;
+  u1: number;
+  v1: number;
+}
+
+interface FacadeSheet {
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D;
+  tex: THREE.CanvasTexture;
+  mat: THREE.MeshStandardMaterial;
+  nextSlot: number;
+}
+
+const ATLAS_W = 2048;
+const ATLAS_H = 2048;
+const TILE_W = 128;
+const TILE_H = 256;
+const ATLAS_COLS = ATLAS_W / TILE_W; // 16
+const ATLAS_ROWS = ATLAS_H / TILE_H; // 8 -> 128 facades per 2048x2048 sheet
+const facadeSheets: FacadeSheet[] = [];
+const atlasTileCache = new Map<string, FacadeAtlasTile>();
+
+function activeFacadeSheet(): FacadeSheet {
+  const last = facadeSheets[facadeSheets.length - 1];
+  if (last && last.nextSlot < ATLAS_COLS * ATLAS_ROWS) return last;
+  const canvas = document.createElement('canvas');
+  canvas.width = ATLAS_W;
+  canvas.height = ATLAS_H;
+  const ctx = canvas.getContext('2d')!;
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.generateMipmaps = false;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  const mat = new THREE.MeshStandardMaterial({
+    map: tex,
+    roughness: 0.5,
+    metalness: 0.06,
+  });
+  mat.name = `facade-atlas-${facadeSheets.length}`;
+  const sheet: FacadeSheet = { canvas, ctx, tex, mat, nextSlot: 0 };
+  facadeSheets.push(sheet);
+  return sheet;
+}
+
+/**
+ * Packs `(wall, shop)` into a shared 2048x2048 facade texture atlas so hundreds of painted shop-houses
+ * across a road chunk share one single material and merge into one draw call.
+ */
+export function facadeAtlasEntry(wall: string, shop: string): FacadeAtlasTile {
+  const title = shop.toUpperCase();
+  const key = `${wall}|${title}`;
+  const hit = atlasTileCache.get(key);
+  if (hit) return hit;
+
+  const sheet = activeFacadeSheet();
+  const slot = sheet.nextSlot++;
+  const col = slot % ATLAS_COLS;
+  const row = Math.floor(slot / ATLAS_COLS);
+  const px = col * TILE_W;
+  const py = row * TILE_H;
+
+  sheet.ctx.save();
+  sheet.ctx.beginPath();
+  sheet.ctx.rect(px, py, TILE_W, TILE_H);
+  sheet.ctx.clip();
+  sheet.ctx.translate(px, py);
+  sheet.ctx.scale(TILE_W / 256, TILE_H / 512);
+  paintFacade256x512(sheet.ctx, wall, title);
+  sheet.ctx.restore();
+  sheet.tex.needsUpdate = true;
+
+  // 1px inner pad prevents adjacent facade bleeding under linear texture filtering
+  const tile: FacadeAtlasTile = {
+    mat: sheet.mat,
+    u0: (px + 1) / ATLAS_W,
+    u1: (px + TILE_W - 1) / ATLAS_W,
+    v1: 1 - (py + 1) / ATLAS_H,
+    v0: 1 - (py + TILE_H - 1) / ATLAS_H,
+  };
+  atlasTileCache.set(key, tile);
+  return tile;
+}
+
+export function remapGeometryUvsToTile(
+  geo: THREE.BufferGeometry,
+  tile: Pick<FacadeAtlasTile, 'u0' | 'v0' | 'u1' | 'v1'>,
+): THREE.BufferGeometry {
+  const uv = geo.attributes.uv as THREE.BufferAttribute | undefined;
+  if (!uv) return geo;
+  const du = tile.u1 - tile.u0;
+  const dv = tile.v1 - tile.v0;
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, tile.u0 + uv.getX(i) * du, tile.v0 + uv.getY(i) * dv);
+  }
+  uv.needsUpdate = true;
+  return geo;
+}
+
+export function facadeBoxMesh(w: number, h: number, d: number, wall: string, shop: string): THREE.Mesh {
+  const tile = facadeAtlasEntry(wall, shop);
+  const geo = remapGeometryUvsToTile(new THREE.BoxGeometry(w, h, d), tile);
+  return new THREE.Mesh(geo, tile.mat);
 }
 
 export function roadTexture(): THREE.CanvasTexture {

@@ -1,13 +1,55 @@
 let ctx: AudioContext | null = null;
+let sfxBus: GainNode | null = null;
+let sfxMuted = false;
+let sfxVol = 1;
+
+function effectiveSfxGain(): number {
+  return sfxMuted ? 0 : Math.max(0, Math.min(1, sfxVol));
+}
 
 function context(): AudioContext | null {
   if (typeof window === 'undefined') return null;
   const AC =
     window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AC) return null;
-  if (!ctx) ctx = new AC();
+  if (!ctx) {
+    ctx = new AC();
+    sfxBus = ctx.createGain();
+    sfxBus.gain.value = effectiveSfxGain();
+    sfxBus.connect(ctx.destination);
+  }
   if (ctx.state === 'suspended') void ctx.resume();
   return ctx;
+}
+
+function out(audio: AudioContext): AudioNode {
+  return sfxBus ?? audio.destination;
+}
+
+export function sfxDestination(audio: AudioContext): AudioNode {
+  return sfxBus ?? audio.destination;
+}
+
+export function isSfxMuted(): boolean {
+  return sfxMuted;
+}
+
+export function setSfxMuted(muted: boolean): void {
+  sfxMuted = Boolean(muted);
+  if (sfxBus && ctx) {
+    sfxBus.gain.setValueAtTime(effectiveSfxGain(), ctx.currentTime);
+  }
+}
+
+export function getSfxVolume(): number {
+  return sfxVol;
+}
+
+export function setSfxVolume(vol: number): void {
+  sfxVol = Math.max(0, Math.min(1, Number.isFinite(vol) ? vol : 1));
+  if (sfxBus && ctx) {
+    sfxBus.gain.setValueAtTime(effectiveSfxGain(), ctx.currentTime);
+  }
 }
 
 export function unlockAudio(): void {
@@ -32,7 +74,7 @@ export function honk(): void {
   gain.gain.exponentialRampToValueAtTime(0.08, now + 0.02);
   gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
   osc.connect(gain);
-  gain.connect(audio.destination);
+  gain.connect(out(audio));
   osc.start(now);
   osc.stop(now + 0.3);
 }
@@ -50,7 +92,7 @@ export function hopSound(): void {
   gain.gain.exponentialRampToValueAtTime(0.11, now + 0.015);
   gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
   osc.connect(gain);
-  gain.connect(audio.destination);
+  gain.connect(out(audio));
   osc.start(now);
   osc.stop(now + 0.15);
 }
@@ -68,7 +110,7 @@ export function turboSound(): void {
   gain.gain.exponentialRampToValueAtTime(0.07, now + 0.02);
   gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.2);
   osc.connect(gain);
-  gain.connect(audio.destination);
+  gain.connect(out(audio));
   osc.start(now);
   osc.stop(now + 0.22);
 }
@@ -86,7 +128,7 @@ export function uturnSound(): void {
   gain.gain.exponentialRampToValueAtTime(0.07, now + 0.015);
   gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.17);
   osc.connect(gain);
-  gain.connect(audio.destination);
+  gain.connect(out(audio));
   osc.start(now);
   osc.stop(now + 0.18);
 }
@@ -108,7 +150,7 @@ export function waveSound(): void {
     gain.gain.exponentialRampToValueAtTime(0.08, now + offset + 0.018);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.14);
     osc.connect(gain);
-    gain.connect(audio.destination);
+    gain.connect(out(audio));
     osc.start(now + offset);
     osc.stop(now + offset + 0.15);
   }
@@ -127,7 +169,7 @@ export function coinSound(): void {
   gain.gain.exponentialRampToValueAtTime(0.085, now + 0.012);
   gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
   osc.connect(gain);
-  gain.connect(audio.destination);
+  gain.connect(out(audio));
   osc.start(now);
   osc.stop(now + 0.24);
 }
@@ -145,7 +187,7 @@ export function shutterSound(): void {
   gain.gain.exponentialRampToValueAtTime(0.09, now + 0.006);
   gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
   osc.connect(gain);
-  gain.connect(audio.destination);
+  gain.connect(out(audio));
   osc.start(now);
   osc.stop(now + 0.08);
 }
@@ -173,7 +215,7 @@ export function splashSound(): void {
   gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
   src.connect(filter);
   filter.connect(gain);
-  gain.connect(audio.destination);
+  gain.connect(out(audio));
   src.start(now);
 }
 
@@ -218,7 +260,7 @@ export function boostStartSound(): void {
   master.gain.exponentialRampToValueAtTime(0.14, now + 0.05);
   master.gain.setValueAtTime(0.13, now + 0.32);
   master.gain.exponentialRampToValueAtTime(0.0001, now + 0.62);
-  master.connect(audio.destination);
+  master.connect(out(audio));
   activeBoostGain = master;
 
   // 0. Brief deep sub-bass exhaust bark on ignition (55 Hz -> 155 Hz)
@@ -313,7 +355,7 @@ export function boostEndSound(): void {
   gain.gain.exponentialRampToValueAtTime(0.045, now + 0.025);
   gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.26);
   osc.connect(gain);
-  gain.connect(audio.destination);
+  gain.connect(out(audio));
   osc.start(now);
   osc.stop(now + 0.28);
 }
@@ -339,7 +381,7 @@ export function ujuCheerChime(): void {
     gain.gain.exponentialRampToValueAtTime(0.06, now + offset + 0.018);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.14);
     osc.connect(gain);
-    gain.connect(audio.destination);
+    gain.connect(out(audio));
     osc.start(now + offset);
     osc.stop(now + offset + 0.16);
   }
@@ -362,7 +404,7 @@ export function ujuJoyScream(): void {
   master.gain.setValueAtTime(0.135, now + 0.26);
   master.gain.linearRampToValueAtTime(0.11, now + 0.56);
   master.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-  master.connect(audio.destination);
+  master.connect(out(audio));
   activeUjuGain = master;
 
   // Glottal-like sawtooth + triangle source with joyful pitch contour
@@ -513,7 +555,7 @@ export function setExhaustRumble(active: boolean, speedRatio = 0): void {
     const master = audio.createGain();
     master.gain.setValueAtTime(0.0001, now);
     master.gain.linearRampToValueAtTime(0.12, now + 0.12);
-    master.connect(audio.destination);
+    master.connect(out(audio));
 
     const lpFilter = audio.createBiquadFilter();
     lpFilter.type = 'lowpass';
@@ -603,7 +645,7 @@ export function victoryFanfareSound(): void {
   master.gain.exponentialRampToValueAtTime(0.13, now + 0.06);
   master.gain.setValueAtTime(0.12, now + 1.05);
   master.gain.exponentialRampToValueAtTime(0.0001, now + 1.62);
-  master.connect(audio.destination);
+  master.connect(out(audio));
 
   // Brass / celebratory fanfare arpeggio: C5 -> E5 -> G5 -> C6 chord sustain
   const notes: [number, number, number][] = [

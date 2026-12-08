@@ -1,3 +1,22 @@
+const faceCache = new Map<string, HTMLImageElement>();
+
+function warmFace(url: string): HTMLImageElement | null {
+  if (typeof Image === 'undefined' || !url) return null;
+  let img = faceCache.get(url);
+  if (!img) {
+    img = new Image();
+    img.decoding = 'async';
+    img.src = url;
+    faceCache.set(url, img);
+  }
+  return img.complete && img.naturalWidth > 0 ? img : null;
+}
+
+export function preloadSharePortraits(baseUrl = '/'): void {
+  warmFace(`${baseUrl}photos/portrait-chidima.jpg`);
+  warmFace(`${baseUrl}photos/portrait-uju.jpg`);
+}
+
 export function shareCard(
   gl: HTMLCanvasElement,
   info: { cancer: number; autism: number; goalCancer: number; goalAutism: number; place: string; livery: boolean; chidima?: string; uju?: string },
@@ -20,14 +39,27 @@ export function shareCard(
   g.fillText(`Autism $${info.autism} / $${info.goalAutism} SAMPLE`, 60, 948);
   g.font = '24px sans-serif';
   g.fillText('SAMPLE totals. Not a real donation. Saved on this device only.', 60, 1010);
-  drawFace(g, info.chidima, 860, 760);
-  drawFace(g, info.uju, 960, 760);
+  drawFace(g, info.chidima, 860, 760, '#f97316');
+  drawFace(g, info.uju, 960, 760, '#9333ea');
   return canvas.toDataURL('image/png');
 }
 
-function drawFace(g: CanvasRenderingContext2D, url: string | undefined, x: number, y: number): void {
+function drawFace(g: CanvasRenderingContext2D, url: string | undefined, x: number, y: number, ring = '#fff8ec'): void {
   if (!url) return;
-  const image = new Image();
-  image.src = url;
-  if (image.complete && image.width > 0) g.drawImage(image, x, y, 84, 84);
+  const image = warmFace(url);
+  if (!image) return;
+  g.save();
+  g.beginPath();
+  g.arc(x + 42, y + 42, 42, 0, Math.PI * 2);
+  g.closePath();
+  g.clip();
+  g.drawImage(image, x, y, 84, 84);
+  g.restore();
+  g.save();
+  g.strokeStyle = ring;
+  g.lineWidth = 4;
+  g.beginPath();
+  g.arc(x + 42, y + 42, 42, 0, Math.PI * 2);
+  g.stroke();
+  g.restore();
 }

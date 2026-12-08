@@ -12,6 +12,7 @@ export interface Pose {
 }
 
 export type Phase = 'title' | 'drive' | 'border' | 'ended';
+export type GraphicsQuality = 'auto' | 'smooth' | 'balanced' | 'high';
 
 export interface SaveData {
   v: 1;
@@ -23,6 +24,15 @@ export interface SaveData {
   raised?: { cancer: number; autism: number };
   /** Settings: Auto weather (default ON when absent). */
   weatherAuto?: boolean;
+  /** Settings: Adaptive graphics tier ('auto' | 'smooth' | 'balanced' | 'high'). */
+  graphicsQuality?: GraphicsQuality;
+  /** Audio preferences persisted across sessions. */
+  musicMuted?: boolean;
+  musicVol?: number;
+  voiceMuted?: boolean;
+  voiceVol?: number;
+  sfxMuted?: boolean;
+  sfxVol?: number;
   snapshot: null | {
     state: GameState;
     pose: Pose;
@@ -41,6 +51,7 @@ export interface SaveData {
 
 const VALID_STEER: SteerMode[] = ['pedals', 'wheel', 'slide', 'circle', 'arrows', 'joystick'];
 const VALID_DRIVE: DriveMode[] = ['auto', 'hold', 'release-stop', 'cruise'];
+const VALID_GRAPHICS: GraphicsQuality[] = ['auto', 'smooth', 'balanced', 'high'];
 
 export function emptySave(): SaveData {
   return { v: 1, steer: 'pedals', driveMode: 'hold', snapshot: null };
@@ -63,6 +74,20 @@ export function decodeSave(raw: string | null): SaveData {
     }
     if (parsed.weatherAuto !== undefined && typeof parsed.weatherAuto !== 'boolean') {
       delete parsed.weatherAuto;
+    }
+    if (parsed.graphicsQuality !== undefined && !VALID_GRAPHICS.includes(parsed.graphicsQuality)) {
+      delete parsed.graphicsQuality;
+    }
+    if (parsed.musicMuted !== undefined && typeof parsed.musicMuted !== 'boolean') delete parsed.musicMuted;
+    if (parsed.voiceMuted !== undefined && typeof parsed.voiceMuted !== 'boolean') delete parsed.voiceMuted;
+    if (parsed.sfxMuted !== undefined && typeof parsed.sfxMuted !== 'boolean') delete parsed.sfxMuted;
+    for (const vk of ['musicVol', 'voiceVol', 'sfxVol'] as const) {
+      const val = parsed[vk];
+      if (val !== undefined && (typeof val !== 'number' || !Number.isFinite(val))) {
+        delete parsed[vk];
+      } else if (typeof val === 'number') {
+        parsed[vk] = Math.max(0, Math.min(1, val));
+      }
     }
     if (parsed.snapshot && parsed.snapshot.weather !== undefined && !isWeatherSave(parsed.snapshot.weather)) {
       delete parsed.snapshot.weather;

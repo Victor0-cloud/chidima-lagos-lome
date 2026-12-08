@@ -179,6 +179,10 @@ export function buildGroundCover(scene: THREE.Scene, opts: GroundCoverOptions): 
     mesh.computeBoundingSphere();
     mesh.computeBoundingBox();
     mesh.receiveShadow = true;
+    mesh.matrixAutoUpdate = false;
+    mesh.updateMatrix();
+    mesh.userData.minZ = c0 - 12;
+    mesh.userData.maxZ = c1 + 12;
     mesh.name = 'ground-cover';
     scene.add(mesh);
     total += mats.length;

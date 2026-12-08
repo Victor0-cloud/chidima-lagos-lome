@@ -67,6 +67,7 @@ export function resolveVoiceCast(speaker?: string, who?: 'chidima' | 'uju'): Voi
 
 let unlocked = false;
 let voiceMuted = false;
+let voiceVolume = 1;
 let activeAudio: HTMLAudioElement | null = null;
 let sequenceToken = 0;
 let lastSpokenKey = '';
@@ -83,10 +84,14 @@ const START_TIMEOUT_MS = 700;
 
 /** Clip pool: every voice mp3 is an HTMLAudioElement that is created (and so fetched + decoded) ahead of time, then reused. */
 const clipPool = new Map<string, HTMLAudioElement>();
-const CLIP_POOL_MAX = 60;
+const CLIP_POOL_MAX = 18;
 let activeChain: string[] = [];
 let activeChainIndex = 0;
 let activeOptions: SpeakOptions | undefined;
+
+function effectiveVoiceVol(): number {
+  return Math.max(0, Math.min(1, 0.96 * voiceVolume));
+}
 
 function getClip(file: string): HTMLAudioElement {
   let el = clipPool.get(file);
@@ -97,11 +102,13 @@ function getClip(file: string): HTMLAudioElement {
   }
   el = new Audio(`${base}audio/voices/${file}`);
   el.preload = 'auto';
-  el.volume = 0.96;
+  el.volume = effectiveVoiceVol();
   clipPool.set(file, el);
   if (clipPool.size > CLIP_POOL_MAX) {
     for (const [k, v] of clipPool) {
       if (v !== activeAudio && !activeChain.includes(k)) {
+        v.pause();
+        v.src = '';
         clipPool.delete(k);
         break;
       }
@@ -158,6 +165,15 @@ export function setVoiceMuted(muted: boolean): void {
 
 export function isVoiceMuted(): boolean {
   return voiceMuted;
+}
+
+export function getVoiceVolume(): number {
+  return voiceVolume;
+}
+
+export function setVoiceVolume(vol: number): void {
+  voiceVolume = Math.max(0, Math.min(1, Number.isFinite(vol) ? vol : 1));
+  if (activeAudio) activeAudio.volume = effectiveVoiceVol();
 }
 
 export function isVoiceSpeaking(): boolean {
@@ -228,7 +244,7 @@ function playClipChain(files: string[], index: number, token: number, options?: 
   }
   const audio = getClip(files[index]);
   if (audio.currentTime > 0) audio.currentTime = 0;
-  audio.volume = 0.96;
+  audio.volume = effectiveVoiceVol();
   activeAudio = audio;
   activeChain = files;
   activeChainIndex = index;

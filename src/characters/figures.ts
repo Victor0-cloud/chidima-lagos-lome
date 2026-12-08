@@ -315,6 +315,12 @@ function shoot(renderer: THREE.WebGLRenderer, figure: THREE.Group): string {
   renderer.readRenderTargetPixels(rt, 0, 0, 256, 256, pixels);
   renderer.setRenderTarget(prev);
   rt.dispose();
+  figure.traverse((obj) => {
+    const m = obj as THREE.Mesh;
+    if (m.geometry) m.geometry.dispose();
+    const mats = Array.isArray(m.material) ? m.material : [m.material];
+    for (const mat of mats) mat?.dispose?.();
+  });
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 256;

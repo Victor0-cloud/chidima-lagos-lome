@@ -197,93 +197,108 @@ function makeGlowSpriteTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-function buildBoosterCollectibleMesh(
-  coreTex: THREE.CanvasTexture,
-  glowTex: THREE.CanvasTexture,
-): { group: THREE.Group; rings: THREE.Mesh[]; flames: THREE.Mesh[]; halo: THREE.Sprite } {
-  const group = new THREE.Group();
+interface SharedBoosterAssets {
+  coreGeo: THREE.BufferGeometry;
+  medallionMat: THREE.MeshStandardMaterial;
+  orangeFlameMat: THREE.MeshBasicMaterial;
+  yellowFlameMat: THREE.MeshBasicMaterial;
+  streakBlueMat: THREE.MeshBasicMaterial;
+  streakElectricMat: THREE.MeshBasicMaterial;
+  ring1Geo: THREE.BufferGeometry;
+  ring2Geo: THREE.BufferGeometry;
+  finGeo: THREE.BufferGeometry;
+  coneGeos: THREE.BufferGeometry[];
+  glowTex: THREE.CanvasTexture;
+}
 
-  const badgeMat = new THREE.MeshStandardMaterial({
-    map: coreTex,
-    emissive: 0x38bdf8,
-    emissiveIntensity: 0.65,
-    metalness: 0.45,
-    roughness: 0.2,
-  });
-  const rimMat = new THREE.MeshStandardMaterial({
-    color: 0x0ea5e9,
-    emissive: 0x0284c7,
-    emissiveIntensity: 0.9,
-    metalness: 0.65,
-    roughness: 0.18,
-  });
-  const coreGeo = new THREE.CylinderGeometry(0.46, 0.46, 0.16, 22);
+const FLAME_SPECS: { x: number; y: number; z: number; rx: number; rz: number; h: number; r: number; inner: boolean }[] = [
+  { x: 0, y: 0.56, z: 0, rx: 0, rz: 0, h: 0.44, r: 0.19, inner: true },
+  { x: -0.34, y: 0.4, z: 0.04, rx: 0, rz: 0.52, h: 0.36, r: 0.16, inner: false },
+  { x: 0.34, y: 0.4, z: -0.04, rx: 0, rz: -0.52, h: 0.36, r: 0.16, inner: false },
+  { x: 0, y: -0.5, z: 0, rx: Math.PI, rz: 0, h: 0.34, r: 0.16, inner: false },
+  { x: -0.24, y: -0.36, z: 0, rx: Math.PI, rz: -0.45, h: 0.28, r: 0.13, inner: true },
+  { x: 0.24, y: -0.36, z: 0, rx: Math.PI, rz: 0.45, h: 0.28, r: 0.13, inner: true },
+];
+
+let sharedBoosterAssets: SharedBoosterAssets | null = null;
+function getBoosterAssets(): SharedBoosterAssets {
+  if (sharedBoosterAssets) return sharedBoosterAssets;
+  const coreTex = makeTurboBadgeTexture();
+  const glowTex = makeGlowSpriteTexture();
+  const coreGeo = new THREE.CylinderGeometry(0.46, 0.46, 0.16, 18);
   coreGeo.rotateX(Math.PI / 2);
-  const medallion = new THREE.Mesh(coreGeo, [rimMat, badgeMat, badgeMat]);
+  // Pin side-wall group UVs to dark outer border of badge texture so medallion renders in 1 single draw call
+  const sideGroup = coreGeo.groups[0];
+  const uv = coreGeo.attributes.uv as THREE.BufferAttribute;
+  const idx = coreGeo.index;
+  if (sideGroup && uv && idx) {
+    const sideVerts = new Set<number>();
+    for (let i = sideGroup.start; i < sideGroup.start + sideGroup.count; i++) sideVerts.add(idx.getX(i));
+    for (const vi of sideVerts) uv.setXY(vi, 0.5, 0.03);
+    uv.needsUpdate = true;
+  }
+  coreGeo.clearGroups();
+
+  sharedBoosterAssets = {
+    coreGeo,
+    medallionMat: new THREE.MeshStandardMaterial({
+      map: coreTex,
+      emissive: 0x38bdf8,
+      emissiveIntensity: 0.65,
+      metalness: 0.45,
+      roughness: 0.2,
+    }),
+    orangeFlameMat: new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.92 }),
+    yellowFlameMat: new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.95 }),
+    streakBlueMat: new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.88 }),
+    streakElectricMat: new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.82 }),
+    ring1Geo: new THREE.TorusGeometry(0.64, 0.036, 6, 20, Math.PI * 1.45),
+    ring2Geo: new THREE.TorusGeometry(0.72, 0.03, 6, 20, Math.PI * 1.35),
+    finGeo: new THREE.ConeGeometry(0.08, 0.42, 4),
+    coneGeos: FLAME_SPECS.map((spec) => new THREE.ConeGeometry(spec.r, spec.h, 7)),
+    glowTex,
+  };
+  return sharedBoosterAssets;
+}
+
+function buildBoosterCollectibleMesh(): {
+  group: THREE.Group;
+  rings: THREE.Mesh[];
+  flames: THREE.Mesh[];
+  halo: THREE.Sprite;
+} {
+  const a = getBoosterAssets();
+  const group = new THREE.Group();
+  const medallion = new THREE.Mesh(a.coreGeo, a.medallionMat);
   group.add(medallion);
 
-  // Integrated orange + bright yellow flames bursting upward/outward from the core
-  const orangeFlameMat = new THREE.MeshBasicMaterial({
-    color: 0xf97316,
-    transparent: true,
-    opacity: 0.92,
-  });
-  const yellowFlameMat = new THREE.MeshBasicMaterial({
-    color: 0xfde047,
-    transparent: true,
-    opacity: 0.95,
-  });
-
   const flames: THREE.Mesh[] = [];
-  const flameSpecs: { x: number; y: number; z: number; rx: number; rz: number; h: number; r: number; inner: boolean }[] = [
-    { x: 0, y: 0.56, z: 0, rx: 0, rz: 0, h: 0.44, r: 0.19, inner: true },
-    { x: -0.34, y: 0.4, z: 0.04, rx: 0, rz: 0.52, h: 0.36, r: 0.16, inner: false },
-    { x: 0.34, y: 0.4, z: -0.04, rx: 0, rz: -0.52, h: 0.36, r: 0.16, inner: false },
-    { x: 0, y: -0.5, z: 0, rx: Math.PI, rz: 0, h: 0.34, r: 0.16, inner: false },
-    { x: -0.24, y: -0.36, z: 0, rx: Math.PI, rz: -0.45, h: 0.28, r: 0.13, inner: true },
-    { x: 0.24, y: -0.36, z: 0, rx: Math.PI, rz: 0.45, h: 0.28, r: 0.13, inner: true },
-  ];
-  for (const spec of flameSpecs) {
-    const cone = new THREE.Mesh(
-      new THREE.ConeGeometry(spec.r, spec.h, 8),
-      spec.inner ? yellowFlameMat : orangeFlameMat,
-    );
+  for (let i = 0; i < FLAME_SPECS.length; i++) {
+    const spec = FLAME_SPECS[i];
+    const cone = new THREE.Mesh(a.coneGeos[i], spec.inner ? a.yellowFlameMat : a.orangeFlameMat);
     cone.position.set(spec.x, spec.y, spec.z);
     cone.rotation.set(spec.rx, 0, spec.rz);
     flames.push(cone);
     group.add(cone);
   }
 
-  // Blue supersonic orbiting energy streaks
-  const streakBlueMat = new THREE.MeshBasicMaterial({
-    color: 0x38bdf8,
-    transparent: true,
-    opacity: 0.88,
-  });
-  const streakElectricMat = new THREE.MeshBasicMaterial({
-    color: 0x7dd3fc,
-    transparent: true,
-    opacity: 0.82,
-  });
-  const ring1 = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.036, 8, 28, Math.PI * 1.45), streakBlueMat);
+  const ring1 = new THREE.Mesh(a.ring1Geo, a.streakBlueMat);
   ring1.rotation.set(0.55, 0.2, 0.3);
-  const ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.03, 8, 28, Math.PI * 1.35), streakElectricMat);
+  const ring2 = new THREE.Mesh(a.ring2Geo, a.streakElectricMat);
   ring2.rotation.set(-0.62, -0.3, 1.85);
   const rings = [ring1, ring2];
   group.add(ring1, ring2);
 
-  // Supersonic side wing energy fins
   for (const side of [-1, 1]) {
-    const fin = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.42, 4), streakBlueMat);
+    const fin = new THREE.Mesh(a.finGeo, a.streakBlueMat);
     fin.position.set(side * 0.54, 0.02, -0.05);
     fin.rotation.z = side * -1.18;
     group.add(fin);
   }
 
-  // Bright animated additive glow halo behind/around booster
   const halo = new THREE.Sprite(
     new THREE.SpriteMaterial({
-      map: glowTex,
+      map: a.glowTex,
       transparent: true,
       opacity: 0.88,
       blending: THREE.AdditiveBlending,
@@ -301,8 +316,6 @@ function buildBoosterCollectibleMesh(
  */
 export function createBoostCollectibles(scene: THREE.Scene): BoostCollectible[] {
   const boosters: BoostCollectible[] = [];
-  const badgeTex = makeTurboBadgeTexture();
-  const glowTex = makeGlowSpriteTexture();
 
   // First booster sits cleanly ahead on Badagry highway (z=118, outbound[0]) after starting gate greeting
   const spots: { z: number; lat: number }[] = [
@@ -323,7 +336,7 @@ export function createBoostCollectibles(scene: THREE.Scene): BoostCollectible[] 
     const spot = spots[i];
     const pose = routePose(spot.z, spot.lat, 0);
     const lift = 0.96;
-    const built = buildBoosterCollectibleMesh(badgeTex, glowTex);
+    const built = buildBoosterCollectibleMesh();
     built.group.position.set(pose.x, pose.y + lift, pose.z);
     built.group.visible = false;
     scene.add(built.group);

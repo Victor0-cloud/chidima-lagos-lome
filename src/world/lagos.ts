@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { earthTexture, facadeTexture, nightRoadTexture, roadTexture, wallColor } from '../render/facades';
+import { earthTexture, facadeBoxMesh, nightRoadTexture, roadTexture, wallColor } from '../render/facades';
 import { makeCustomsOfficer, makePerson, type Person, wavePeople } from './people';
 import { batchStaticMeshes } from '../render/static-batch';
 import { buildRouteWorld } from './route-mesh';
@@ -33,7 +33,7 @@ export interface LagosWorld {
   barrier: THREE.Group;
   barrierCollider: AABB;
   pump: THREE.Vector3;
-  update: (time: number) => void;
+  update: (time: number, focusZ?: number, viewRadius?: number) => void;
   setWindow: (index: number, mode: WindowMode) => void;
   setBarrierOpen: (open: boolean) => void;
 }
@@ -129,19 +129,40 @@ export function buildLagos(scene: THREE.Scene): LagosWorld {
     }
   }
 
+  const beforeStatic = new Set(scene.children);
+  // Protect huge flat Lagos/Seme ground & main Lagos asphalt strips from merging into tiny props while tagging their Z bounds
+  cityGround.userData.minZ = -45;
+  cityGround.userData.maxZ = CITY_END_Z + 25;
+  cityGround.matrixAutoUpdate = false;
+  cityGround.updateMatrix();
+  semeGround.userData.minZ = 1540;
+  semeGround.userData.maxZ = 2000;
+  semeGround.matrixAutoUpdate = false;
+  semeGround.updateMatrix();
+  road.userData.minZ = ROAD_START_Z - 10;
+  road.userData.maxZ = CITY_END_Z + 10;
+  road.matrixAutoUpdate = false;
+  road.updateMatrix();
+
   buildCompound(scene, colliders, people);
   buildBlocks(scene, colliders, people);
   const beforeRoute = new Set(scene.children);
   buildRouteWorld(scene, people);
-  // Merge the thousands of static roadside meshes the route builder just added (one draw call per material per stretch).
-  const routeObjects = scene.children.filter((o) => !beforeRoute.has(o));
   // Remember where the route scenery stands before merging, so later roadside towns & grass can avoid it.
+  const routeObjects = scene.children.filter((o) => !beforeRoute.has(o));
   collectFootprints(routeObjects, { minSize: 0.3, maxSize: 120 }, routeSceneryFootprints);
-  batchStaticMeshes(scene, routeObjects);
   buildHighway(scene);
   const pump = buildFuel(scene, colliders);
   const border = buildBorder(scene, colliders, people);
   buildNightCarriageway(scene, colliders);
+
+  // Merge all static Lagos + Route + Border + Night scenery across 200m chunks (including Group subtrees), excluding animated people & barrier!
+  const dynamicWorldExcludes = new Set<THREE.Object3D>([
+    border.barrier,
+    ...people.map((p) => p.group),
+  ]);
+  const allStaticCandidates = scene.children.filter((o) => !beforeStatic.has(o));
+  batchStaticMeshes(scene, allStaticCandidates, 200, dynamicWorldExcludes);
 
   return {
     colliders,
@@ -150,7 +171,7 @@ export function buildLagos(scene: THREE.Scene): LagosWorld {
     barrier: border.barrier,
     barrierCollider: border.collider,
     pump,
-    update: (time) => wavePeople(people, time),
+    update: (time, focusZ, viewRadius) => wavePeople(people, time, focusZ, viewRadius),
     setWindow: (index, mode) => {
       const mat = border.windows[index];
       if (!mat) return;
@@ -279,12 +300,7 @@ function buildBlocks(scene: THREE.Scene, colliders: AABB[], people: Person[]): v
       const wall = wallColor(n + (side > 0 ? 3 : 0));
       const shop = SHOPS[n % SHOPS.length];
 
-      const mat = new THREE.MeshStandardMaterial({
-        map: facadeTexture(wall, shop),
-        roughness: 0.48,
-        metalness: 0.08,
-      });
-      const mainBlock = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      const mainBlock = facadeBoxMesh(w, h, d, wall, shop);
       mainBlock.position.set(x, 0.2 + h / 2, z);
       mainBlock.castShadow = true;
       mainBlock.receiveShadow = true;
@@ -327,20 +343,21 @@ function buildBlocks(scene: THREE.Scene, colliders: AABB[], people: Person[]): v
   sign(scene, 'BADAGRY EXPRESSWAY', 520);
 }
 
+const CITY_LAMP_MAT = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.5, roughness: 0.55 });
+const CITY_LAMP_GLOW = new THREE.MeshStandardMaterial({
+  color: 0xfef08a,
+  emissive: 0xfde047,
+  emissiveIntensity: 1.6,
+  roughness: 0.15,
+});
+
 function cityLamp(scene: THREE.Scene, x: number, z: number): void {
-  const mat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.5, roughness: 0.55 });
-  const glow = new THREE.MeshStandardMaterial({
-    color: 0xfef08a,
-    emissive: 0xfde047,
-    emissiveIntensity: 1.6,
-    roughness: 0.15,
-  });
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 5.4, 8), mat);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 5.4, 8), CITY_LAMP_MAT);
   pole.position.set(x, 2.85, z);
   const armDir = -Math.sign(x);
-  const arm = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.08, 0.08), mat);
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.08, 0.08), CITY_LAMP_MAT);
   arm.position.set(x + armDir * 0.6, 5.5, z);
-  const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 0.24), glow);
+  const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 0.24), CITY_LAMP_GLOW);
   bulb.position.set(x + armDir * 1.12, 5.42, z);
   scene.add(pole, arm, bulb);
 }

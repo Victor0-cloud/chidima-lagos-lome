@@ -21,15 +21,15 @@ export interface TrackDef {
 
 export const COTE_BEACH_TRACKS: Record<CoteBeachTrackId, TrackDef> = {
   breeze: {
-    url: `${base}audio/music/cote-assoyam-breeze.wav`,
+    url: `${base}audio/music/cote-assoyam-breeze.ogg`,
     label: "♪ Côte d'Ivoire · Assoyam Beach Breeze",
   },
   sunset: {
-    url: `${base}audio/music/cote-bassam-sunset.wav`,
+    url: `${base}audio/music/cote-bassam-sunset.ogg`,
     label: "♪ Côte d'Ivoire · Grand-Bassam Sunset Groove",
   },
   zouglou: {
-    url: `${base}audio/music/cote-abidjan-zouglou.wav`,
+    url: `${base}audio/music/cote-abidjan-zouglou.ogg`,
     label: "♪ Côte d'Ivoire · Abidjan Zouglou",
   },
 };
@@ -46,15 +46,15 @@ const REGION_TRACKS: Record<MusicRegionId, TrackDef> = {
     label: '♪ Seme Frontier · Night House',
   },
   benin: {
-    url: `${base}audio/music/benin-cotonou-breeze.wav`,
+    url: `${base}audio/music/benin-cotonou-breeze.ogg`,
     label: '♪ Benin · Cotonou Palmwine Breeze',
   },
   togo: {
-    url: `${base}audio/music/togo-ewe-agbadza.wav`,
+    url: `${base}audio/music/togo-ewe-agbadza.ogg`,
     label: '♪ Togo · Lomé Plage Agbadza',
   },
   burkina: {
-    url: `${base}audio/music/burkina-ouaga-balafon.wav`,
+    url: `${base}audio/music/burkina-ouaga-balafon.ogg`,
     label: '♪ Burkina Faso · Ouaga Balafon',
   },
   ghana: {
@@ -63,23 +63,23 @@ const REGION_TRACKS: Record<MusicRegionId, TrackDef> = {
   },
   cote: COTE_BEACH_TRACKS.zouglou,
   liberia: {
-    url: `${base}audio/music/liberia-monrovia-gbema.wav`,
+    url: `${base}audio/music/liberia-monrovia-gbema.ogg`,
     label: '♪ Liberia · Monrovia Palm Groove',
   },
   guinea: {
-    url: `${base}audio/music/guinea-fouta-kora.wav`,
+    url: `${base}audio/music/guinea-fouta-kora.ogg`,
     label: '♪ Guinea · Fouta Djallon Kora',
   },
   mali: {
-    url: `${base}audio/music/mali-niger-blues.wav`,
+    url: `${base}audio/music/mali-niger-blues.ogg`,
     label: '♪ Mali · Niger River Blues',
   },
   gambia: {
-    url: `${base}audio/music/gambia-smiling-coast.wav`,
+    url: `${base}audio/music/gambia-smiling-coast.ogg`,
     label: '♪ The Gambia · Smiling Coast Kora',
   },
   senegal: {
-    url: `${base}audio/music/senegal-dakar-mbalax.wav`,
+    url: `${base}audio/music/senegal-dakar-mbalax.ogg`,
     label: '♪ Senegal · Dakar Mbalax',
   },
 };
@@ -129,15 +129,28 @@ const FADE_MS = 50;
 const FADE_STEP = 0.025;
 
 const audioCache = new Map<string, HTMLAudioElement>();
+const AUDIO_CACHE_MAX = 4;
 let activeRegion: MusicRegionId = 'nigeria';
 let coteBeachTrack: CoteBeachTrackId | null = null;
 let started = false;
 let muted = false;
 let ducked = false;
+let userVolume = 1;
 let fadeTimer: number | null = null;
+const musicListeners = new Set<(isMuted: boolean, volume: number) => void>();
 /** Position in the active region's playlist, and how many times the current entry has played. */
 let playlistIdx = 0;
 let playsOfCurrent = 0;
+
+function notifyMusicListeners(): void {
+  for (const fn of musicListeners) {
+    try {
+      fn(muted, userVolume);
+    } catch {
+      // ignore listener errors
+    }
+  }
+}
 
 function activeTrackDef(): TrackDef {
   if (activeRegion === 'cote' && coteBeachTrack) {
@@ -211,10 +224,14 @@ let loadFailures = 0;
 
 function getOrCreateAudio(url: string): HTMLAudioElement {
   const existing = audioCache.get(url);
-  if (existing) return existing;
+  if (existing) {
+    audioCache.delete(url);
+    audioCache.set(url, existing);
+    return existing;
+  }
   const el = new Audio(playableUrl(url));
   el.loop = false;
-  el.preload = 'auto';
+  el.preload = 'metadata';
   el.volume = 0;
   el.addEventListener('ended', () => onTrackEnded(url));
   el.addEventListener('playing', () => {
@@ -232,12 +249,23 @@ function getOrCreateAudio(url: string): HTMLAudioElement {
     playActiveTrack(true);
   });
   audioCache.set(url, el);
+  if (audioCache.size > AUDIO_CACHE_MAX) {
+    const activeUrl = activeTrackDef().url;
+    for (const [k, old] of audioCache) {
+      if (k !== activeUrl && old.paused) {
+        old.src = '';
+        audioCache.delete(k);
+        break;
+      }
+    }
+  }
   return el;
 }
 
 function targetVol(): number {
-  if (muted) return 0;
-  return ducked ? DUCKED_MUSIC_VOL : BASE_MUSIC_VOL;
+  if (muted || userVolume <= 0) return 0;
+  const raw = (ducked ? DUCKED_MUSIC_VOL : BASE_MUSIC_VOL) * userVolume;
+  return Math.max(0, Math.min(1, raw));
 }
 
 function ensureFadeLoop(): void {
@@ -335,9 +363,57 @@ export function isMusicMuted(): boolean {
 }
 
 export function setMusicMuted(isMuted: boolean): void {
-  muted = isMuted;
-  if (started) {
-    if (!muted) playActiveTrack();
-    else ensureFadeLoop();
+  const next = Boolean(isMuted);
+  const changed = muted !== next;
+  muted = next;
+  if (muted) {
+    if (fadeTimer !== null) {
+      window.clearInterval(fadeTimer);
+      fadeTimer = null;
+    }
+    for (const el of audioCache.values()) {
+      el.volume = 0;
+      if (!el.paused) el.pause();
+    }
+  } else if (started) {
+    const el = getOrCreateAudio(activeTrackDef().url);
+    el.volume = Math.min(targetVol(), 0.16);
+    playActiveTrack();
   }
+  if (changed) notifyMusicListeners();
+}
+
+export function toggleMusicMuted(): boolean {
+  setMusicMuted(!muted);
+  return muted;
+}
+
+export function getMusicVolume(): number {
+  return userVolume;
+}
+
+export function setMusicVolume(vol: number): void {
+  const clamped = Math.max(0, Math.min(1, Number.isFinite(vol) ? vol : 1));
+  userVolume = clamped;
+  if (started && !muted) {
+    const targetUrl = activeTrackDef().url;
+    const el = audioCache.get(targetUrl);
+    if (el && !el.paused) {
+      el.volume = targetVol();
+    } else if (clamped > 0) {
+      playActiveTrack();
+    }
+    ensureFadeLoop();
+  }
+  notifyMusicListeners();
+}
+
+export function onMusicStateChange(listener: (isMuted: boolean, volume: number) => void): () => void {
+  musicListeners.add(listener);
+  return () => musicListeners.delete(listener);
+}
+
+export function isMusicPlaying(): boolean {
+  const el = audioCache.get(activeTrackDef().url);
+  return Boolean(started && !muted && el && !el.paused);
 }

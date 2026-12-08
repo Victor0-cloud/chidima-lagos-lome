@@ -1,11 +1,10 @@
-import { sharedAudioContext } from './horn';
-import { isMusicMuted } from './music';
-import { isVoiceMuted, isVoiceSpeaking } from './voice';
+import { isSfxMuted, sfxDestination, sharedAudioContext } from './horn';
+import { isVoiceSpeaking } from './voice';
 
 /**
  * Synthesized weather ambience (no audio files): a filtered-noise rain loop whose level follows rain
- * intensity, and procedural thunder (crack + long low rumble). Follows the game's mute state
- * (ambience is silent when music or voice is muted) and ducks under character voice lines.
+ * intensity, and procedural thunder (crack + long low rumble). Follows the SFX channel mute/volume
+ * (independent of background music toggle) and ducks gently under character voice lines.
  */
 
 interface RainRig {
@@ -20,7 +19,7 @@ let silentFor = 0;
 let brownBuf: AudioBuffer | null = null;
 
 function ambienceMuted(): boolean {
-  return isMusicMuted() || isVoiceMuted() || (typeof document !== 'undefined' && document.hidden);
+  return isSfxMuted() || (typeof document !== 'undefined' && document.hidden);
 }
 
 function duckFactor(): number {
@@ -48,7 +47,7 @@ function buildRain(audio: AudioContext): RainRig {
   const now = audio.currentTime;
   const master = audio.createGain();
   master.gain.setValueAtTime(0.0001, now);
-  master.connect(audio.destination);
+  master.connect(sfxDestination(audio));
 
   const src = audio.createBufferSource();
   src.buffer = noiseBuffer(audio, 2.6, false);
@@ -148,7 +147,7 @@ export function thunderSound(distance: number): void {
 
   const master = audio.createGain();
   master.gain.setValueAtTime(0.0001, now);
-  master.connect(audio.destination);
+  master.connect(sfxDestination(audio));
 
   // Long rolling rumble
   const rumble = audio.createBufferSource();

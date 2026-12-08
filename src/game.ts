@@ -3,9 +3,13 @@ import {
   boostEndSound,
   boostStartSound,
   coinSound,
+  getSfxVolume,
   honk,
   hopSound,
+  isSfxMuted,
   setExhaustRumble,
+  setSfxMuted,
+  setSfxVolume,
   shutterSound,
   splashSound,
   stopExhaustRumble,
@@ -14,9 +18,29 @@ import {
   uturnSound,
   waveSound,
 } from './audio/horn';
-import { cycleCoteBeachTrack, setBeachMusicTrack, setMusicZone, startMusic } from './audio/music';
-import { isVoiceMuted, isVoiceSpeaking, preloadVoiceLine, speakVoice, unlockVoices } from './audio/voice';
-import { renderPortraits } from './characters/figures';
+import {
+  cycleCoteBeachTrack,
+  getMusicVolume,
+  isMusicMuted,
+  isMusicPlaying,
+  onMusicStateChange,
+  setBeachMusicTrack,
+  setMusicMuted,
+  setMusicVolume,
+  setMusicZone,
+  startMusic,
+  toggleMusicMuted,
+} from './audio/music';
+import {
+  getVoiceVolume,
+  isVoiceMuted,
+  isVoiceSpeaking,
+  preloadVoiceLine,
+  setVoiceMuted,
+  setVoiceVolume,
+  speakVoice,
+  unlockVoices,
+} from './audio/voice';
 import { driverOf, freshCrew, passengerOf, profileOf } from './characters/profiles';
 import {
   applyForcedSwap,
@@ -27,7 +51,7 @@ import {
   stepCrewFatigue,
 } from './characters/swap';
 import { CHARITY_GOAL, SAMPLE_RAISED, splitFee, TIER_FEE } from './charity/config';
-import { shareCard } from './charity/share';
+import { preloadSharePortraits, shareCard } from './charity/share';
 import { clockFromProgress, formatClock, formatDay } from './core/clock';
 import {
   applyFuel,
@@ -41,7 +65,7 @@ import {
   TANK_LITRES,
 } from './core/economy';
 import { startLoop } from './core/loop';
-import { loadSave, writeSave, type Phase, type SaveData } from './core/save';
+import { loadSave, writeSave, type GraphicsQuality, type Phase, type SaveData } from './core/save';
 import { replaceState } from './core/state';
 import type { CountryId, DriveMode, GameState, SteerMode } from './core/types';
 import {
@@ -296,14 +320,15 @@ export function startGame(root: HTMLElement): void {
     return true;
   }
 
-  const renderer = new THREE.WebGLRenderer({
-    antialias: true,
-    powerPreference: 'high-performance',
-    preserveDrawingBuffer: true,
-  });
-  // Ride Danfo renders at up to 2x device pixels. Phones start at 1.5x; an FPS governor (see tick) trims it if needed.
   const coarsePointer = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
-  const maxPixelRatio = Math.min(window.devicePixelRatio || 1, coarsePointer ? 1.5 : 2);
+  const renderer = new THREE.WebGLRenderer({
+    antialias: !coarsePointer,
+    powerPreference: 'high-performance',
+    preserveDrawingBuffer: false,
+  });
+  let graphicsQuality: GraphicsQuality = save.graphicsQuality ?? 'auto';
+  let activeViewDistance = coarsePointer ? 370 : 580;
+  let maxPixelRatio = Math.min(window.devicePixelRatio || 1, coarsePointer ? 1.35 : 2);
   let pixelRatio = maxPixelRatio;
   renderer.setPixelRatio(pixelRatio);
   renderer.setSize(hud.view.clientWidth || 1280, hud.view.clientHeight || 800, false);
@@ -313,7 +338,7 @@ export function startGame(root: HTMLElement): void {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = coarsePointer ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
   hud.view.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
@@ -324,20 +349,77 @@ export function startGame(root: HTMLElement): void {
   const skyRig = createSkyRig();
   scene.add(skyRig.group);
 
-  const camera = new THREE.PerspectiveCamera(58, 1, 0.1, 680);
+  const camera = new THREE.PerspectiveCamera(58, 1, 0.1, activeViewDistance + 60);
   const hemi = new THREE.HemisphereLight(0xdcecff, 0x8a5a32, 0.85);
   scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff1d6, 1.38);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(coarsePointer ? 1024 : 2048, coarsePointer ? 1024 : 2048);
   sun.shadow.camera.near = 1;
-  sun.shadow.camera.far = 150;
-  sun.shadow.camera.left = -42;
-  sun.shadow.camera.right = 42;
-  sun.shadow.camera.top = 42;
-  sun.shadow.camera.bottom = -42;
+  sun.shadow.camera.far = coarsePointer ? 95 : 150;
+  sun.shadow.camera.left = coarsePointer ? -28 : -42;
+  sun.shadow.camera.right = coarsePointer ? 28 : 42;
+  sun.shadow.camera.top = coarsePointer ? 28 : 42;
+  sun.shadow.camera.bottom = coarsePointer ? -28 : -42;
   sun.shadow.bias = -0.0004;
   scene.add(sun, sun.target);
+
+  function applyGraphicsQuality(nextQuality: GraphicsQuality): void {
+    graphicsQuality = nextQuality;
+    const effective =
+      nextQuality === 'auto'
+        ? coarsePointer
+          ? 'balanced'
+          : 'high'
+        : nextQuality;
+    const dpr = window.devicePixelRatio || 1;
+    if (effective === 'smooth') {
+      maxPixelRatio = 1;
+      activeViewDistance = 285;
+      renderer.shadowMap.enabled = false;
+      sun.castShadow = false;
+    } else if (effective === 'balanced') {
+      maxPixelRatio = Math.min(dpr, coarsePointer ? 1.3 : 1.5);
+      activeViewDistance = 375;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFShadowMap;
+      sun.castShadow = true;
+      if (sun.shadow.mapSize.x !== 1024) {
+        sun.shadow.mapSize.set(1024, 1024);
+        sun.shadow.map?.dispose();
+        sun.shadow.map = null;
+      }
+      sun.shadow.camera.far = 95;
+      sun.shadow.camera.left = -28;
+      sun.shadow.camera.right = 28;
+      sun.shadow.camera.top = 28;
+      sun.shadow.camera.bottom = -28;
+      sun.shadow.camera.updateProjectionMatrix();
+    } else {
+      maxPixelRatio = Math.min(dpr, 2);
+      activeViewDistance = 580;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      sun.castShadow = true;
+      if (sun.shadow.mapSize.x !== 2048) {
+        sun.shadow.mapSize.set(2048, 2048);
+        sun.shadow.map?.dispose();
+        sun.shadow.map = null;
+      }
+      sun.shadow.camera.far = 150;
+      sun.shadow.camera.left = -42;
+      sun.shadow.camera.right = 42;
+      sun.shadow.camera.top = 42;
+      sun.shadow.camera.bottom = -42;
+      sun.shadow.camera.updateProjectionMatrix();
+    }
+    renderer.shadowMap.needsUpdate = true;
+    camera.far = Math.max(560, activeViewDistance + 140);
+    camera.updateProjectionMatrix();
+    pixelRatio = maxPixelRatio;
+    renderer.setPixelRatio(pixelRatio);
+    lastCulledZ = -1e9;
+  }
 
   const world = buildLagos(scene);
   const coins = createBonusCoins(scene);
@@ -362,7 +444,7 @@ export function startGame(root: HTMLElement): void {
     }
   };
   const resumeFromOverlay = () => {
-    if (overlayPaused && !coinStore.isOpen() && !credits.isOpen()) {
+    if (overlayPaused && !coinStore.isOpen() && !credits.isOpen() && !hud.isMenuOpen()) {
       paused = false;
       overlayPaused = false;
     }
@@ -570,6 +652,88 @@ export function startGame(root: HTMLElement): void {
     persist();
   }
 
+  // Restore persisted audio preferences across sessions without cross-muting engine, SFX, or voices
+  if (save.musicVol !== undefined) setMusicVolume(save.musicVol);
+  if (save.musicMuted !== undefined) setMusicMuted(save.musicMuted);
+  if (save.voiceVol !== undefined) setVoiceVolume(save.voiceVol);
+  if (save.voiceMuted !== undefined) setVoiceMuted(save.voiceMuted);
+  if (save.sfxVol !== undefined) setSfxVolume(save.sfxVol);
+  if (save.sfxMuted !== undefined) setSfxMuted(save.sfxMuted);
+
+  function syncHudSettings(): void {
+    hud.syncSettingsUi({
+      musicMuted: isMusicMuted(),
+      musicVol: getMusicVolume(),
+      voiceMuted: isVoiceMuted(),
+      voiceVol: getVoiceVolume(),
+      sfxMuted: isSfxMuted(),
+      sfxVol: getSfxVolume(),
+      weatherAuto,
+      graphicsQuality,
+    });
+  }
+  onMusicStateChange(() => syncHudSettings());
+  syncHudSettings();
+
+  hud.onMusicToggle = () => {
+    unlockAudio();
+    const nowMuted = toggleMusicMuted();
+    if (!nowMuted && mode !== 'title') startMusic();
+    syncHudSettings();
+    hud.pilotNotice(nowMuted ? '🔇 Background Music OFF' : '🎵 Background Music ON', 1400);
+    persist();
+  };
+  hud.onMusicVolChange = (vol) => {
+    setMusicVolume(vol);
+    if (vol > 0 && isMusicMuted()) setMusicMuted(false);
+    syncHudSettings();
+    persist();
+  };
+  hud.onVoiceToggle = () => {
+    const next = !isVoiceMuted();
+    setVoiceMuted(next);
+    syncHudSettings();
+    hud.pilotNotice(next ? '🔇 Character Voices OFF' : '🗣️ Character Voices ON', 1400);
+    persist();
+  };
+  hud.onVoiceVolChange = (vol) => {
+    setVoiceVolume(vol);
+    if (vol > 0 && isVoiceMuted()) setVoiceMuted(false);
+    syncHudSettings();
+    persist();
+  };
+  hud.onSfxToggle = () => {
+    const next = !isSfxMuted();
+    setSfxMuted(next);
+    syncHudSettings();
+    hud.pilotNotice(next ? '🔇 Engine & SFX OFF' : '🔊 Engine & SFX ON', 1400);
+    persist();
+  };
+  hud.onSfxVolChange = (vol) => {
+    setSfxVolume(vol);
+    if (vol > 0 && isSfxMuted()) setSfxMuted(false);
+    syncHudSettings();
+    persist();
+  };
+  hud.onWeatherAutoToggle = () => {
+    weatherAuto = !weatherAuto;
+    syncHudSettings();
+    hud.pilotNotice(weatherAuto ? '🌦️ Auto Weather ON' : '☀️ Auto Weather OFF (Clear sky)', 1600);
+    persist();
+  };
+  hud.onGraphicsQualityChange = (q) => {
+    applyGraphicsQuality(q);
+    syncHudSettings();
+    hud.pilotNotice(`✨ Graphics: ${q.toUpperCase()}`, 1500);
+    persist();
+  };
+  hud.onCoinStoreOpen = () => coinStore.open();
+  hud.onCreditsOpen = () => credits.open();
+  hud.onMenuOpenChange = (open) => {
+    if (open) pauseForOverlay();
+    else resumeFromOverlay();
+  };
+
   syncControlModes(steer, driveMode, false);
   hud.onConfigChange = (nextSteer, nextDrive) => syncControlModes(nextSteer, nextDrive, true);
   hud.onAutoDriveToggle = () => {
@@ -611,6 +775,13 @@ export function startGame(root: HTMLElement): void {
     if (mode === 'title') return;
     openPhotoStudioForCurrentSpot();
   };
+  let roadsideBuilt = false;
+  let zChunkNodes: THREE.Object3D[] = [];
+  let lastCulledZ = -1e9;
+  let lastCulledRadius = -1;
+  let lastAppliedDriverId = '';
+  let lastCrewOutsideMode = false;
+
   hud.onStart = (nextSteer, nextDrive, fresh) => begin(nextSteer, nextDrive, fresh);
   hud.onChoice = (id) => pick(id);
   if (params.get('livery') === '1') {
@@ -620,6 +791,7 @@ export function startGame(root: HTMLElement): void {
   }
   if (shot) {
     hud.setDriveHidden(true);
+    ensureRoadsideBuilt();
     hud.hideTitle();
   } else if (preview || reel) {
     const at = reel ? 30 : Number(params.get('at') || 4);
@@ -627,6 +799,7 @@ export function startGame(root: HTMLElement): void {
     body.x = 1.75;
     state.fuel = 70;
     mode = 'drive';
+    ensureRoadsideBuilt();
     hud.hideTitle();
     unlockAudio();
     startMusic();
@@ -635,7 +808,12 @@ export function startGame(root: HTMLElement): void {
     hud.showTitle({ continueSave: resumableSave });
   }
 
-  const portraits = renderPortraits(renderer);
+  const baseUrl = import.meta.env.BASE_URL || '/';
+  preloadSharePortraits(baseUrl);
+  const portraits = {
+    chidima: `${baseUrl}photos/portrait-chidima.jpg`,
+    uju: `${baseUrl}photos/portrait-uju.jpg`,
+  };
   hud.setPortraits(portraits);
   resize();
   window.addEventListener('resize', resize);
@@ -650,8 +828,17 @@ export function startGame(root: HTMLElement): void {
       }
       return;
     }
+    if (event.key === 'Escape' && hud.isMenuOpen()) {
+      hud.closeMenu();
+      return;
+    }
     if (event.key === 'Escape' && hud.isPickerOpen()) {
       hud.closePadPicker();
+      return;
+    }
+    if ((event.key === 'm' || event.key === 'M') && document.activeElement?.tagName !== 'INPUT') {
+      event.preventDefault();
+      hud.onMusicToggle();
       return;
     }
     if ((event.key === 'Enter' || event.key === ' ') && mode === 'card' && modal === 'scenario' && scenario && run) {
@@ -676,19 +863,57 @@ export function startGame(root: HTMLElement): void {
     }
     if (event.key === 'p' || event.key === 'P' || event.key === 'Escape') togglePause();
   });
-  buildRoadsideScenery();
-  warmVoicesAtStart();
-  void loadManifest(import.meta.env.BASE_URL).then((manifest) => {
-    adWorld = buildAdWorld(scene, {
-      manifest,
-      boardSpots: adBoardSpots,
-      bannerSpots: adBannerSpots,
-      baseUrl: import.meta.env.BASE_URL,
-      lowRes: coarsePointer,
+
+  function rebuildZChunkIndex(): void {
+    zChunkNodes = scene.children.filter((o) => o.userData?.minZ !== undefined && o.userData?.maxZ !== undefined);
+    lastCulledZ = -1e9;
+  }
+
+  function cullWorldByZ(focusZ: number, force = false): void {
+    if (!force && Math.abs(focusZ - lastCulledZ) < 12 && lastCulledRadius === activeViewDistance) return;
+    lastCulledZ = focusZ;
+    lastCulledRadius = activeViewDistance;
+    const minVisibleZ = focusZ - 125;
+    const maxVisibleZ = focusZ + activeViewDistance;
+    for (let i = 0; i < zChunkNodes.length; i++) {
+      const node = zChunkNodes[i];
+      const vis = node.userData.maxZ >= minVisibleZ && node.userData.minZ <= maxVisibleZ;
+      if (node.visible !== vis) node.visible = vis;
+    }
+  }
+
+  function ensureRoadsideBuilt(): void {
+    if (roadsideBuilt) return;
+    roadsideBuilt = true;
+    buildRoadsideScenery();
+    weatherFx.collectSurfaces();
+    rebuildZChunkIndex();
+    cullWorldByZ(body.z, true);
+    void loadManifest(import.meta.env.BASE_URL).then((manifest) => {
+      adWorld = buildAdWorld(scene, {
+        manifest,
+        boardSpots: adBoardSpots,
+        bannerSpots: adBannerSpots,
+        baseUrl: import.meta.env.BASE_URL,
+        lowRes: coarsePointer,
+      });
+      chidima.setDecal(decalArt(manifest, import.meta.env.BASE_URL, refreshDecal));
+      if (import.meta.env.DEV) console.info(`[ads] ${adWorld.boards} LED boards, ${adWorld.banners} banners, ${adWorld.drawCalls} draw calls`);
     });
-    chidima.setDecal(decalArt(manifest, import.meta.env.BASE_URL, refreshDecal));
-    if (import.meta.env.DEV) console.info(`[ads] ${adWorld.boards} LED boards, ${adWorld.banners} banners, ${adWorld.drawCalls} draw calls`);
-  });
+  }
+
+  applyGraphicsQuality(graphicsQuality);
+  rebuildZChunkIndex();
+  cullWorldByZ(body.z, true);
+  if (debugWarpSession || params.has('at') || mode !== 'title') {
+    ensureRoadsideBuilt();
+  } else {
+    // Render the live 3D Title Screen immediately, then build distant roadside towns on the next idle frame!
+    requestAnimationFrame(() => {
+      window.setTimeout(() => ensureRoadsideBuilt(), 16);
+    });
+  }
+  warmVoicesAtStart();
   weatherFx.collectSurfaces();
   startLoop(tick);
 
@@ -730,6 +955,7 @@ export function startGame(root: HTMLElement): void {
       return count;
     },
     jump(z: number) {
+      ensureRoadsideBuilt();
       if (mode === 'title') begin(steer, driveMode, true);
       debugWarpSession = true;
       if (z >= SEME_Z) {
@@ -758,15 +984,20 @@ export function startGame(root: HTMLElement): void {
       paused = false;
       state.countryId = legAt(z);
       syncApi();
-      hud.hideTitle();
+      ensureRoadsideBuilt();
+    hud.hideTitle();
       hud.hideCard();
     },
     captureShare,
     portraits,
     frame: shot,
     /** QA: ad boards and what they show, impressions so far. */
-    ads: () => ({ boards: adWorld?.debug() ?? [], impressions: adWorld?.impressions.totals() ?? {}, drawCalls: adWorld?.drawCalls ?? 0 }),
+    ads: () => {
+      ensureRoadsideBuilt();
+      return { boards: adWorld?.debug() ?? [], impressions: adWorld?.impressions.totals() ?? {}, drawCalls: adWorld?.drawCalls ?? 0 };
+    },
     get adSpots() {
+      ensureRoadsideBuilt();
       return { boards: adBoardSpots, banners: adBannerSpots };
     },
     /** QA: park the camera at a world point looking at another (null = back to the chase camera). */
@@ -782,6 +1013,14 @@ export function startGame(root: HTMLElement): void {
     openCredits: () => credits.open(),
     wallet,
     coinStore,
+    music: {
+      isMuted: () => isMusicMuted(),
+      isPlaying: () => isMusicPlaying(),
+      getVolume: () => getMusicVolume(),
+      isSfxMuted: () => isSfxMuted(),
+      isVoiceMuted: () => isVoiceMuted(),
+      toggle: () => hud.onMusicToggle(),
+    },
     get weather() {
       return { ...weather, auto: weatherAuto, override: devWeather, look: { ...weatherLook }, grip: weatherGrip };
     },
@@ -973,6 +1212,7 @@ export function startGame(root: HTMLElement): void {
     hud.onPause = togglePause;
     hud.onRestart = restartTrip;
     syncApi();
+    ensureRoadsideBuilt();
     hud.hideTitle();
     if (mode !== 'card') hud.hideCard();
     victoryOverlay.hide();
@@ -1017,23 +1257,27 @@ export function startGame(root: HTMLElement): void {
 
   /** Preload (fetch + decode) the voice clips the player is about to need, so bubble and voice start together. */
   function warmVoicesAhead(z: number): void {
+    if (isVoiceMuted()) return;
     const wall = performance.now() / 1000;
-    if (wall - voiceWarmAt < 1) return;
+    if (wall - voiceWarmAt < 2.2) return;
     voiceWarmAt = wall;
-    for (const dz of [0, 150, 320, 520, 800]) {
+    for (const dz of [0, 140, 300]) {
       const l = lineAt(Math.min(z + dz, DAKAR_Z));
       preloadVoiceLine(l.who === 'uju' ? 'Uju' : l.who === 'chidima' ? 'Chidima' : 'Roadside', l.local, { who: l.who, secondaryText: l.en });
     }
     for (const beat of ROUTE_BEATS) {
-      if (beat.z > z - 10 && beat.z < z + 900) preloadVoiceLine(beat.who, beat.text);
+      if (beat.z > z - 10 && beat.z < z + 380) preloadVoiceLine(beat.who, beat.text);
     }
   }
   function warmVoicesAtStart(): void {
+    if (isVoiceMuted()) return;
     preloadVoiceLine('Uncle Bayo', 'Go well from Lagos to Dakar. Fill on Badagry road; a man with no desk is not the border.');
-    for (const l of UJU_BOOST_LINES) preloadVoiceLine('Uju', l, { who: 'uju' });
-    preloadVoiceLine('Uju', 'We are waving back to the crowd! Twenty dollars added for our trip!', { who: 'uju' });
-    preloadVoiceLine('Chidima', 'Hey friends! Twenty dollars added to keep Chidima rolling to Dakar!', { who: 'chidima' });
-    warmVoicesAhead(LAGOS_START_Z);
+    for (const l of UJU_BOOST_LINES.slice(0, 2)) preloadVoiceLine('Uju', l, { who: 'uju' });
+    const first = lineAt(LAGOS_START_Z);
+    preloadVoiceLine(first.who === 'uju' ? 'Uju' : first.who === 'chidima' ? 'Chidima' : 'Roadside', first.local, {
+      who: first.who,
+      secondaryText: first.en,
+    });
   }
 
   // Adaptive resolution: if the frame rate stays under ~40 fps for 2 s, drop pixel ratio a step (floor 1x);
@@ -1139,6 +1383,12 @@ export function startGame(root: HTMLElement): void {
     }
 
     placeCar();
+    const wantOutside =
+      (modal === 'photo' && Boolean(photoSession)) ||
+      modal === 'jamestown' ||
+      modal === 'ouaga' ||
+      modal === 'bassam' ||
+      (modal === 'festival' && (!iceState || iceState.phase !== 'done'));
     if (modal === 'photo' && photoSession) {
       chidima.setCrewScenePose(CAMERA_ANGLES[photoSession.angle].pose, photoSession.landmarkSide, true, time);
     } else if (modal === 'jamestown' || modal === 'ouaga' || modal === 'bassam') {
@@ -1151,14 +1401,18 @@ export function startGame(root: HTMLElement): void {
               : 'beach'
           : 'landmark-pair';
       chidima.setCrewScenePose(poseKind, modal === 'ouaga' ? -1 : 1, false, time);
-    } else {
+    } else if (wantOutside || lastCrewOutsideMode) {
       chidima.setCrewOutside(
-        modal === 'festival' && (!iceState || iceState.phase !== 'done'),
+        wantOutside,
         !!rpsMatch?.winner && rpsMatch.winner === 'player',
         time,
       );
     }
-    chidima.setDriver(state.crew.driverId);
+    if (!wantOutside && (lastCrewOutsideMode || lastAppliedDriverId !== state.crew.driverId)) {
+      chidima.setDriver(state.crew.driverId);
+      lastAppliedDriverId = state.crew.driverId;
+    }
+    lastCrewOutsideMode = wantOutside;
     state.countryId = legAt(body.z);
     const activeTrackLabel = setMusicZone(body.z, sky.night);
     chidima.setSteer(mode === 'drive' ? visualSteer : shot === 'front34' || shot === 'front' ? -0.32 : 0);
@@ -1170,7 +1424,9 @@ export function startGame(root: HTMLElement): void {
       sun.intensity = 1.25;
       hemi.intensity = 0.85;
     }
-    world.update(time);
+    const focusZ = qaCam ? Math.max(body.z, qaCam.z, qaCam.tz) : body.z;
+    world.update(time, focusZ, activeViewDistance);
+    cullWorldByZ(focusZ);
     adWorld?.update(time, sky.night, camera, dt);
     const carWorldPos = routePose(body.z, body.x, 0);
     const wavingNear = hasWavingPeopleNear(world.people, carWorldPos.x, carWorldPos.z);
@@ -1220,9 +1476,10 @@ export function startGame(root: HTMLElement): void {
     updateTraffic(traffic, body.z, dt, mode !== 'drive' || hold || hud.isPickerOpen(), body.x, body.speed);
     aimCamera(dt, sky.night);
 
+    const uiModalOpen = hud.isPickerOpen() || hud.isMenuOpen();
     stage.classList.toggle('playing', mode !== 'title');
-    stage.classList.toggle('modal', mode !== 'drive' || hud.isPickerOpen());
-    controls.setPaused(mode !== 'drive' || hud.isPickerOpen());
+    stage.classList.toggle('modal', mode !== 'drive' || uiModalOpen);
+    controls.setPaused(mode !== 'drive' || uiModalOpen);
 
     if (!shot) {
       const activeDriver = driverOf(state.crew);
@@ -1233,7 +1490,7 @@ export function startGame(root: HTMLElement): void {
       hud.setVitals(trip.morale, trip.stamina, activeDriver.fatigue, trip.stomach);
       hud.drawMap(body.z, DAKAR_Z, FUEL_Z, body.heading);
       const compass =
-        mode === 'drive' && !hud.isPickerOpen()
+        mode === 'drive' && !uiModalOpen
           ? {
               label: `${whereLabel().toUpperCase()} · ${Math.max(0, Math.round((DAKAR_Z - body.z) / 100) / 10)} km to Dakar`,
               angle: Math.cos(body.heading) >= 0 ? body.heading * 0.6 : Math.PI + body.heading * 0.6,
@@ -2152,8 +2409,8 @@ export function startGame(root: HTMLElement): void {
 
   function mountFundraisingHud(): void {
     const coinSvg = '<svg class="fx-coin" width="18" height="18" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="#facc15" stroke="#92400e" stroke-width="3"/><text x="20" y="26.5" text-anchor="middle" font-size="17" font-weight="900" fill="#92400e" font-family="system-ui,sans-serif">C</text></svg>';
-    const actions = root.querySelector('.top-actions');
-    if (actions) {
+    const meters = root.querySelector('.meters');
+    if (meters) {
       const pill = document.createElement('button');
       pill.type = 'button';
       pill.className = 'pill-btn coin-pill';
@@ -2163,7 +2420,9 @@ export function startGame(root: HTMLElement): void {
       paint();
       wallet.onChange(paint);
       pill.addEventListener('click', () => coinStore.open());
-      actions.insertBefore(pill, actions.firstChild);
+      const fuelBtn = meters.querySelector('#m-fuel');
+      if (fuelBtn) fuelBtn.after(pill);
+      else meters.appendChild(pill);
     }
     const title = root.querySelector('#title');
     if (title) {
@@ -2220,6 +2479,7 @@ export function startGame(root: HTMLElement): void {
   }
 
   function captureShare(): string {
+    renderer.render(scene, camera);
     return shareCard(renderer.domElement, {
       cancer: raised.cancer,
       autism: raised.autism,
@@ -4287,6 +4547,13 @@ export function startGame(root: HTMLElement): void {
       },
       raised: { ...raised },
       weatherAuto,
+      graphicsQuality,
+      musicMuted: isMusicMuted(),
+      musicVol: getMusicVolume(),
+      voiceMuted: isVoiceMuted(),
+      voiceVol: getVoiceVolume(),
+      sfxMuted: isSfxMuted(),
+      sfxVol: getSfxVolume(),
       snapshot:
         debugWarpSession || phase === 'title'
           ? preservedSnapshot

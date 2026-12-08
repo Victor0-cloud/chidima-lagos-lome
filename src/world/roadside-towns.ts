@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { facadeTexture, wallColor } from '../render/facades';
+import { facadeAtlasEntry, wallColor, type FacadeAtlasTile } from '../render/facades';
 import { FUEL_STOPS, legAt, type LegId } from '../trip/legs';
 import { rng, terrainY } from './ground-cover';
 import { ROAD_HALF } from './roads';
@@ -111,39 +111,100 @@ function cachedMat(key: string, make: () => THREE.Material): THREE.Material {
   return m;
 }
 
+interface TownTile {
+  mat: THREE.MeshStandardMaterial;
+  u0: number;
+  v0: number;
+  u1: number;
+  v1: number;
+}
+
+const TOWN_ATLAS_W = 1024;
+const TOWN_ATLAS_H = 1024;
+const TOWN_TILE_W = 128;
+const TOWN_TILE_H = 64;
+const TOWN_COLS = TOWN_ATLAS_W / TOWN_TILE_W; // 8
+const TOWN_ROWS = TOWN_ATLAS_H / TOWN_TILE_H; // 16 -> 128 tiles in ONE 1024x1024 texture!
+let townSheet: {
+  ctx: CanvasRenderingContext2D;
+  tex: THREE.CanvasTexture;
+  mat: THREE.MeshStandardMaterial;
+  next: number;
+} | null = null;
+const townTileCache = new Map<string, TownTile>();
+
+function allocTownTile(key: string, srcW: number, srcH: number, paint: (g: CanvasRenderingContext2D) => void): TownTile {
+  const hit = townTileCache.get(key);
+  if (hit) return hit;
+  if (!townSheet || townSheet.next >= TOWN_COLS * TOWN_ROWS) {
+    const c = document.createElement('canvas');
+    c.width = TOWN_ATLAS_W;
+    c.height = TOWN_ATLAS_H;
+    const ctx = c.getContext('2d')!;
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.generateMipmaps = false;
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 });
+    mat.name = 'town-wall-atlas';
+    townSheet = { ctx, tex, mat, next: 0 };
+  }
+  const slot = townSheet.next++;
+  const col = slot % TOWN_COLS;
+  const row = Math.floor(slot / TOWN_COLS);
+  const px = col * TOWN_TILE_W;
+  const py = row * TOWN_TILE_H;
+
+  townSheet.ctx.save();
+  townSheet.ctx.beginPath();
+  townSheet.ctx.rect(px, py, TOWN_TILE_W, TOWN_TILE_H);
+  townSheet.ctx.clip();
+  townSheet.ctx.translate(px, py);
+  townSheet.ctx.scale(TOWN_TILE_W / srcW, TOWN_TILE_H / srcH);
+  paint(townSheet.ctx);
+  townSheet.ctx.restore();
+  townSheet.tex.needsUpdate = true;
+
+  const tile: TownTile = {
+    mat: townSheet.mat,
+    u0: (px + 1) / TOWN_ATLAS_W,
+    u1: (px + TOWN_TILE_W - 1) / TOWN_ATLAS_W,
+    v1: 1 - (py + 1) / TOWN_ATLAS_H,
+    v0: 1 - (py + TOWN_TILE_H - 1) / TOWN_ATLAS_H,
+  };
+  townTileCache.set(key, tile);
+  return tile;
+}
+
 /** One-storey compound bungalow wall: painted render, burglar-proofed windows, steel door. */
-function bungalowMat(wall: string): THREE.Material {
-  return cachedMat(`bung|${wall}`, () =>
-    new THREE.MeshStandardMaterial({
-      roughness: 0.82,
-      map: canvasTex(256, 128, (g) => {
-        g.fillStyle = wall;
-        g.fillRect(0, 0, 256, 128);
-        g.fillStyle = 'rgba(0,0,0,0.12)';
-        g.fillRect(0, 112, 256, 16);
-        for (const wx of [22, 176]) {
-          g.fillStyle = '#f8fafc';
-          g.fillRect(wx - 3, 33, 64, 50);
-          g.fillStyle = '#1e3a5f';
-          g.fillRect(wx, 36, 58, 44);
-          g.strokeStyle = '#475569';
-          g.lineWidth = 2;
-          for (let k = 1; k < 6; k++) {
-            g.beginPath();
-            g.moveTo(wx + k * 10, 36);
-            g.lineTo(wx + k * 10, 80);
-            g.stroke();
-          }
-        }
-        g.fillStyle = '#7c2d12';
-        g.fillRect(108, 40, 40, 72);
-        g.fillStyle = '#9a3412';
-        g.fillRect(112, 44, 32, 30);
-        g.fillStyle = '#fbbf24';
-        g.fillRect(138, 78, 4, 4);
-      }),
-    }),
-  );
+function bungalowTile(wall: string): TownTile {
+  return allocTownTile(`bung|${wall}`, 256, 128, (g) => {
+    g.fillStyle = wall;
+    g.fillRect(0, 0, 256, 128);
+    g.fillStyle = 'rgba(0,0,0,0.12)';
+    g.fillRect(0, 112, 256, 16);
+    for (const wx of [22, 176]) {
+      g.fillStyle = '#f8fafc';
+      g.fillRect(wx - 3, 33, 64, 50);
+      g.fillStyle = '#1e3a5f';
+      g.fillRect(wx, 36, 58, 44);
+      g.strokeStyle = '#475569';
+      g.lineWidth = 2;
+      for (let k = 1; k < 6; k++) {
+        g.beginPath();
+        g.moveTo(wx + k * 10, 36);
+        g.lineTo(wx + k * 10, 80);
+        g.stroke();
+      }
+    }
+    g.fillStyle = '#7c2d12';
+    g.fillRect(108, 40, 40, 72);
+    g.fillStyle = '#9a3412';
+    g.fillRect(112, 44, 32, 30);
+    g.fillStyle = '#fbbf24';
+    g.fillRect(138, 78, 4, 4);
+  });
 }
 
 function zincMat(rust: boolean): THREE.Material {
@@ -178,25 +239,20 @@ function zincMat(rust: boolean): THREE.Material {
 }
 
 /** Sahel banco (mud-brick) wall with small dark openings. */
-function bancoMat(shade: number): THREE.Material {
-  return cachedMat(`banco|${shade}`, () =>
-    new THREE.MeshStandardMaterial({
-      roughness: 0.95,
-      map: canvasTex(256, 128, (g) => {
-        const base = ['#b8743f', '#c58a52', '#a9683a'][shade % 3];
-        g.fillStyle = base;
-        g.fillRect(0, 0, 256, 128);
-        for (let i = 0; i < 120; i++) {
-          g.fillStyle = i % 2 ? 'rgba(255,230,190,0.12)' : 'rgba(80,40,15,0.12)';
-          g.fillRect((i * 61) % 256, (i * 29) % 128, 14, 3);
-        }
-        g.fillStyle = '#3b2412';
-        g.fillRect(112, 58, 34, 70);
-        g.fillRect(36, 44, 22, 22);
-        g.fillRect(196, 44, 22, 22);
-      }),
-    }),
-  );
+function bancoTile(shade: number): TownTile {
+  return allocTownTile(`banco|${shade}`, 256, 128, (g) => {
+    const base = ['#b8743f', '#c58a52', '#a9683a'][shade % 3];
+    g.fillStyle = base;
+    g.fillRect(0, 0, 256, 128);
+    for (let i = 0; i < 120; i++) {
+      g.fillStyle = i % 2 ? 'rgba(255,230,190,0.12)' : 'rgba(80,40,15,0.12)';
+      g.fillRect((i * 61) % 256, (i * 29) % 128, 14, 3);
+    }
+    g.fillStyle = '#3b2412';
+    g.fillRect(112, 58, 34, 70);
+    g.fillRect(36, 44, 22, 22);
+    g.fillRect(196, 44, 22, 22);
+  });
 }
 
 /** Repeating glass curtain-wall bay (one floor × one bay) for capital-city towers. */
@@ -225,21 +281,16 @@ function officeMat(tint: number): THREE.Material {
   );
 }
 
-function signMat(text: string, bg: string, fg: string): THREE.Material {
-  return cachedMat(`sign|${text}|${bg}`, () =>
-    new THREE.MeshStandardMaterial({
-      roughness: 0.5,
-      map: canvasTex(256, 64, (g) => {
-        g.fillStyle = bg;
-        g.fillRect(0, 0, 256, 64);
-        g.fillStyle = fg;
-        g.font = '900 22px system-ui, sans-serif';
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        g.fillText(text.slice(0, 18), 128, 33);
-      }),
-    }),
-  );
+function signTile(text: string, bg: string, fg: string): TownTile {
+  return allocTownTile(`sign|${text}|${bg}`, 256, 64, (g) => {
+    g.fillStyle = bg;
+    g.fillRect(0, 0, 256, 64);
+    g.fillStyle = fg;
+    g.font = '900 22px system-ui, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(text.slice(0, 18), 128, 33);
+  });
 }
 
 /** Untextured paint: merged into one vertex-coloured material per finish, so colour variety costs no draw calls. */
@@ -298,21 +349,54 @@ const MUSLIM_MAJORITY: LegId[] = ['burkina', 'mali', 'senegal', 'gambia', 'guine
 // Batching
 // ---------------------------------------------------------------------------------------------
 
+function prepTemplate(geo: THREE.BufferGeometry): THREE.BufferGeometry {
+  const g = geo.index ? geo.toNonIndexed() : geo;
+  for (const name of Object.keys(g.attributes)) {
+    if (name !== 'position' && name !== 'normal' && name !== 'uv') g.deleteAttribute(name);
+  }
+  if (!g.attributes.uv) {
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+  }
+  g.clearGroups();
+  g.userData.prepped = true;
+  return g;
+}
+
 class Batch {
   private parts = new Map<THREE.Material, THREE.BufferGeometry[]>();
   private col = new THREE.Color();
   constructor(private castShadow = true) {}
-  add(geo: THREE.BufferGeometry, matOrPaint: THREE.Material | Paint, matrix: THREE.Matrix4): void {
-    const g = (geo.index ? geo.toNonIndexed() : geo.clone()) as THREE.BufferGeometry;
-    for (const name of Object.keys(g.attributes)) {
-      if (name !== 'position' && name !== 'normal' && name !== 'uv') g.deleteAttribute(name);
+  add(
+    geo: THREE.BufferGeometry,
+    matOrPaint: THREE.Material | Paint | FacadeAtlasTile | TownTile,
+    matrix: THREE.Matrix4,
+  ): void {
+    let g: THREE.BufferGeometry;
+    if (geo.userData?.prepped) {
+      g = geo.clone();
+    } else {
+      g = (geo.index ? geo.toNonIndexed() : geo.clone()) as THREE.BufferGeometry;
+      for (const name of Object.keys(g.attributes)) {
+        if (name !== 'position' && name !== 'normal' && name !== 'uv') g.deleteAttribute(name);
+      }
+      if (!g.attributes.uv) {
+        g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+      }
+      g.clearGroups();
     }
-    if (!g.attributes.uv) {
-      g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
-    }
+
     let mat: THREE.Material;
     if ((matOrPaint as THREE.Material).isMaterial) {
       mat = matOrPaint as THREE.Material;
+    } else if ('u0' in matOrPaint) {
+      const tile = matOrPaint as FacadeAtlasTile | TownTile;
+      mat = tile.mat;
+      const uv = g.attributes.uv as THREE.BufferAttribute;
+      const du = tile.u1 - tile.u0;
+      const dv = tile.v1 - tile.v0;
+      for (let i = 0; i < uv.count; i++) {
+        uv.setXY(i, tile.u0 + uv.getX(i) * du, tile.v0 + uv.getY(i) * dv);
+      }
     } else {
       const paint = matOrPaint as Paint;
       mat = paintMaterial(paint.finish);
@@ -326,7 +410,6 @@ class Batch {
       }
       g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
     }
-    g.clearGroups();
     g.applyMatrix4(matrix);
     let list = this.parts.get(mat);
     if (!list) this.parts.set(mat, (list = []));
@@ -338,11 +421,18 @@ class Batch {
       const merged = mergeGeometries(list, false);
       for (const g of list) g.dispose();
       if (!merged) continue;
+      merged.computeBoundingBox();
       merged.computeBoundingSphere();
       const mesh = new THREE.Mesh(merged, mat);
       mesh.castShadow = this.castShadow;
       mesh.receiveShadow = true;
       mesh.name = name;
+      mesh.matrixAutoUpdate = false;
+      mesh.updateMatrix();
+      if (merged.boundingBox) {
+        mesh.userData.minZ = merged.boundingBox.min.z - 8;
+        mesh.userData.maxZ = merged.boundingBox.max.z + 8;
+      }
       scene.add(mesh);
       n++;
     }
@@ -389,7 +479,23 @@ const _q = new THREE.Quaternion();
 const _p = new THREE.Vector3();
 const _s = new THREE.Vector3();
 const _e = new THREE.Euler();
-const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1);
+const UNIT_BOX = prepTemplate(new THREE.BoxGeometry(1, 1, 1));
+const TANK_CYL = prepTemplate(new THREE.CylinderGeometry(0.62, 0.62, 1.3, 10));
+const ROOF_PRISM = (() => {
+  const prism = new THREE.CylinderGeometry(1, 1, 1, 3, 1);
+  prism.rotateX(-Math.PI / 2);
+  prism.translate(0, 0.5, 0);
+  prism.scale(1 / 1.732, 1 / 1.5, 1);
+  return prepTemplate(prism);
+})();
+const UMBRELLA_CONE = prepTemplate(new THREE.ConeGeometry(1.4, 0.6, 8));
+const UMBRELLA_POLE = prepTemplate(new THREE.CylinderGeometry(0.04, 0.04, 2.3, 5));
+const TORON_STICK = (() => {
+  const s = new THREE.CylinderGeometry(0.06, 0.06, 0.9, 4);
+  s.rotateZ(Math.PI / 2);
+  return prepTemplate(s);
+})();
+const STREET_POST = prepTemplate(new THREE.CylinderGeometry(0.09, 0.12, 7, 6));
 
 /**
  * Builds a matrix for a part placed in lot space: `lx` = metres away from the road (0 = front face),
@@ -417,7 +523,18 @@ function lotBase(lot: Lot): { x: number; y: number; z: number; heading: number }
 }
 
 /** Facade box: local X across (depth), Z along road. BoxGeometry faces get the texture on every side. */
-function boxPart(batch: Batch, lot: Lot, base: ReturnType<typeof lotBase>, mat: THREE.Material | Paint, lx: number, ly: number, lz: number, depth: number, height: number, width: number): void {
+function boxPart(
+  batch: Batch,
+  lot: Lot,
+  base: ReturnType<typeof lotBase>,
+  mat: THREE.Material | Paint | FacadeAtlasTile | TownTile,
+  lx: number,
+  ly: number,
+  lz: number,
+  depth: number,
+  height: number,
+  width: number,
+): void {
   batch.add(UNIT_BOX, mat, lotMatrix(lot, base, lx + depth / 2, ly + height / 2, lz, depth, height, width));
 }
 
@@ -426,20 +543,17 @@ function addShopHouse(batch: Batch, lot: Lot, shops: string[], palette: number):
   const base = lotBase(lot);
   const floors = 2 + Math.floor(r() * 3) + (r() < 0.25 ? 1 : 0);
   const h = floors * 3.3 + 0.9;
-  // Three shop names x three wall colours per town keeps it to <= 9 facade materials per stretch.
+  // Shared facade atlas packs all shop-houses into one texture/material per chunk!
   const shop = shops[(palette + Math.floor(r() * 3)) % shops.length];
   const wall = wallColor(palette + Math.floor(r() * 3) * 3);
-  const mat = cachedMat(`facade|${wall}|${shop}`, () => new THREE.MeshStandardMaterial({ map: facadeTexture(wall, shop), roughness: 0.5, metalness: 0.06 }));
-  boxPart(batch, lot, base, mat, 0, 0, 0, lot.depth, h, lot.width);
+  boxPart(batch, lot, base, facadeAtlasEntry(wall, shop), 0, 0, 0, lot.depth, h, lot.width);
   // Roof slab + parapet
   const roofs = [0x7c2d12, 0x991b1b, 0x1e3a8a, 0x334155, 0xe5e7eb];
   boxPart(batch, lot, base, plain(roofs[Math.floor(r() * roofs.length)], 0.6), -0.3, h, 0, lot.depth + 0.6, 0.5, lot.width + 0.6);
   // Black rooftop water tank on a steel stand — on almost every West African roof
   if (r() < 0.75) {
     const tankMat = plain(0x111827, 0.55);
-    const t = new THREE.CylinderGeometry(0.62, 0.62, 1.3, 12);
-    batch.add(t, tankMat, lotMatrix(lot, base, lot.depth * (0.3 + r() * 0.4), h + 1.25, (r() - 0.5) * lot.width * 0.5, 1, 1, 1));
-    t.dispose();
+    batch.add(TANK_CYL, tankMat, lotMatrix(lot, base, lot.depth * (0.3 + r() * 0.4), h + 1.25, (r() - 0.5) * lot.width * 0.5, 1, 1, 1));
   }
   // Balconies with railings on upper floors
   const balcony = r() < 0.55;
@@ -468,16 +582,10 @@ function addBungalow(batch: Batch, lot: Lot): void {
   const wall = walls[Math.floor(r() * walls.length)];
   const wh = 3.1;
   const inset = 2.2;
-  boxPart(batch, lot, base, bungalowMat(wall), inset, 0, 0, lot.depth - inset, wh, lot.width);
+  boxPart(batch, lot, base, bungalowTile(wall), inset, 0, 0, lot.depth - inset, wh, lot.width);
   // Pitched corrugated zinc roof (ridge along the road)
   const roofH = 1.5;
-  const prism = new THREE.CylinderGeometry(1, 1, 1, 3, 1);
-  prism.rotateX(-Math.PI / 2); // axis along local Z, one edge pointing up
-  // Normalise: base width 1.732 -> 1, height 1.5 -> 1, base at y=-0.5 -> 0
-  prism.translate(0, 0.5, 0);
-  prism.scale(1 / 1.732, 1 / 1.5, 1);
-  batch.add(prism, zincMat(r() < 0.45), lotMatrix(lot, base, inset + (lot.depth - inset) / 2, wh, 0, lot.depth - inset + 0.9, roofH, lot.width + 0.8));
-  prism.dispose();
+  batch.add(ROOF_PRISM, zincMat(r() < 0.45), lotMatrix(lot, base, inset + (lot.depth - inset) / 2, wh, 0, lot.depth - inset + 0.9, roofH, lot.width + 0.8));
   // Low compound wall with a coloured steel gate
   if (r() < 0.6) {
     const fence = plain(0xe7dcc6, 0.85);
@@ -503,14 +611,10 @@ function addKiosk(batch: Batch, lot: Lot, shops: string[]): void {
     ['#1d4ed8', '#f8fafc'],
   ];
   const [bg, fg] = bgs[si % bgs.length];
-  boxPart(batch, lot, base, signMat(shop, bg, fg), 0.25, 2.6, 0, 0.15, 0.75, w);
+  boxPart(batch, lot, base, signTile(shop, bg, fg), 0.25, 2.6, 0, 0.15, 0.75, w);
   // Sun umbrella
-  const umb = new THREE.ConeGeometry(1.4, 0.6, 8);
-  batch.add(umb, plain([0xef4444, 0xf59e0b, 0x22c55e, 0x3b82f6][Math.floor(r() * 4)], 0.6), lotMatrix(lot, base, -1.2, 2.4, (r() - 0.5) * w * 0.6, 1, 1, 1));
-  umb.dispose();
-  const pole = new THREE.CylinderGeometry(0.04, 0.04, 2.3, 5);
-  batch.add(pole, plain(0x9ca3af, 0.4, 0.6), lotMatrix(lot, base, -1.2, 1.15, (r() - 0.5) * w * 0.6, 1, 1, 1));
-  pole.dispose();
+  batch.add(UMBRELLA_CONE, plain([0xef4444, 0xf59e0b, 0x22c55e, 0x3b82f6][Math.floor(r() * 4)], 0.6), lotMatrix(lot, base, -1.2, 2.4, (r() - 0.5) * w * 0.6, 1, 1, 1));
+  batch.add(UMBRELLA_POLE, plain(0x9ca3af, 0.4, 0.6), lotMatrix(lot, base, -1.2, 1.15, (r() - 0.5) * w * 0.6, 1, 1, 1));
 }
 
 function addBanco(batch: Batch, lot: Lot, mali: boolean): void {
@@ -518,7 +622,7 @@ function addBanco(batch: Batch, lot: Lot, mali: boolean): void {
   const base = lotBase(lot);
   const twoStorey = r() < 0.3;
   const h = twoStorey ? 6.2 : 3.6;
-  const mat = bancoMat(Math.floor(r() * 3));
+  const mat = bancoTile(Math.floor(r() * 3));
   boxPart(batch, lot, base, mat, 0.5, 0, 0, lot.depth - 0.5, h, lot.width);
   // Rounded parapet merlons
   const merlon = plain(0xb06c3a, 0.95);
@@ -529,14 +633,11 @@ function addBanco(batch: Batch, lot: Lot, mali: boolean): void {
   }
   // Toron (protruding palm-wood sticks), the Malian Sudano-Sahelian signature
   if (mali) {
-    const stick = new THREE.CylinderGeometry(0.06, 0.06, 0.9, 4);
-    stick.rotateZ(Math.PI / 2);
     const wood = plain(0x5b3a1e, 0.9);
     for (let i = 0; i < n; i++) {
       const lz = -lot.width / 2 + (i + 0.5) * (lot.width / n);
-      batch.add(stick, wood, lotMatrix(lot, base, 0.2, h * 0.62, lz, 1, 1, 1));
+      batch.add(TORON_STICK, wood, lotMatrix(lot, base, 0.2, h * 0.62, lz, 1, 1, 1));
     }
-    stick.dispose();
   }
 }
 
@@ -595,10 +696,8 @@ function addStreetLight(batch: Batch, z: number, side: -1 | 1, lat: number): voi
   const pose = routePose(z, side * lat, 0);
   const y = pose.y;
   const steel = plain(0x374151, 0.5, 0.6);
-  const post = new THREE.CylinderGeometry(0.09, 0.12, 7, 6);
   _p.set(pose.x, y + 3.5, pose.z);
-  batch.add(post, steel, _m.compose(_p, _q.identity(), _s.set(1, 1, 1)));
-  post.dispose();
+  batch.add(STREET_POST, steel, _m.compose(_p, _q.identity(), _s.set(1, 1, 1)));
   const ax = -Math.cos(pose.heading) * side;
   const az = Math.sin(pose.heading) * side;
   _p.set(pose.x + ax * 1.1, y + 6.95, pose.z + az * 1.1);
@@ -756,17 +855,17 @@ export function buildRoadsideTowns(
         fillRow(z0 + 40, z1 - 40, side, FRONT1 + 36, [14, 18], () => (b, l) => addTower(b, l), 0.45);
       }
       // Concrete kerb + sidewalk between the laterite shoulder and the shopfronts (Danfo's blocks all have one)
-      for (let z = z0; z < z1; z += 4) {
+      for (let z = z0; z < z1; z += 12) {
         if (skipZ(z) || opts.coastal(z, side * 13.5)) continue;
         if (FUEL_STOPS.some((f) => Math.abs(z - f.z) < 45) || (z > 9990 && z < 10090)) continue;
-        const p = routePose(z + 2, side * 13.05, 0);
-        if (opts.grid.hits({ minX: p.x - 1.2, maxX: p.x + 1.2, minZ: p.z - 2, maxZ: p.z + 2 })) continue;
+        const p = routePose(z + 6, side * 13.05, 0);
+        if (opts.grid.hits({ minX: p.x - 1.2, maxX: p.x + 1.2, minZ: p.z - 6, maxZ: p.z + 6 })) continue;
         _e.set(0, p.heading, 0);
         _q.setFromEuler(_e);
-        _p.set(p.x, routePose(z + 2, 0, 0).y + 0.0, p.z);
-        batchFor(z, batches).add(UNIT_BOX, plain(0xb8c0ca, 0.8), _m.compose(_p, _q, _s.set(2.3, 0.3, 4.3)));
-        _p.set(p.x - Math.cos(p.heading) * side * 1.2, routePose(z + 2, 0, 0).y + 0.02, p.z + Math.sin(p.heading) * side * 1.2);
-        batchFor(z, batches).add(UNIT_BOX, plain(0xf1f5f9, 0.6), _m.compose(_p, _q, _s.set(0.22, 0.36, 4.3)));
+        _p.set(p.x, routePose(z + 6, 0, 0).y + 0.0, p.z);
+        batchFor(z, batches).add(UNIT_BOX, plain(0xb8c0ca, 0.8), _m.compose(_p, _q, _s.set(2.3, 0.3, 12.5)));
+        _p.set(p.x - Math.cos(p.heading) * side * 1.2, routePose(z + 6, 0, 0).y + 0.02, p.z + Math.sin(p.heading) * side * 1.2);
+        batchFor(z, batches).add(UNIT_BOX, plain(0xf1f5f9, 0.6), _m.compose(_p, _q, _s.set(0.22, 0.36, 12.5)));
       }
       // Street lights along the town frontage
       for (let z = z0; z <= z1; z += 26) {
