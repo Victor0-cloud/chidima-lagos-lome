@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeCoverCrop, computeJointPlacementOffset } from '../src/ar/ar-selfie';
+import { computeCoverCrop, computeJointPlacementOffset, renderBrandedTravelPoster } from '../src/ar/ar-selfie';
 import { freshState } from '../src/core/economy';
 import { createFestivalProgress } from '../src/festival/monrovia-festival';
 import {
@@ -123,5 +123,44 @@ describe('AR Selfie Booth helpers & character rigs', () => {
 
     const album = buildAlbumCard(state, prog, { cancer: 400, autism: 400 }, 'all', 'drive');
     expect(album.choices.some((c) => c.id === 'album-selfie')).toBe(true);
+  });
+
+  it('renders RIDE CHIMA LAGOS TO DAKAR + Cancer & Autism Awareness into exported poster without Lomé', () => {
+    const drawnText: string[] = [];
+    const prevDoc = globalThis.document;
+    (globalThis as unknown as { document: unknown }).document = {
+      createElement: () => ({
+        width: 0,
+        height: 0,
+        getContext: () => ({
+          createLinearGradient: () => ({ addColorStop: () => {} }),
+          fillRect: () => {},
+          strokeRect: () => {},
+          beginPath: () => {},
+          roundRect: () => {},
+          fill: () => {},
+          stroke: () => {},
+          arc: () => {},
+          save: () => {},
+          restore: () => {},
+          drawImage: () => {},
+          fillText: (t: string) => drawnText.push(t),
+        }),
+      }),
+    };
+    try {
+      const mockBase = { width: 720, height: 960 } as HTMLCanvasElement;
+      const poster = renderBrandedTravelPoster(mockBase, { locationLabel: 'Lagos Coastal Highway · Lomé' });
+      expect(poster.width).toBeGreaterThan(720);
+      expect(poster.height).toBeGreaterThan(960);
+      const joined = drawnText.join(' | ');
+      expect(joined).toContain('RIDE CHIMA');
+      expect(joined).toContain('LAGOS TO DAKAR');
+      expect(joined).toContain('SUPPORT CANCER AWARENESS');
+      expect(joined).toContain('SUPPORT AUTISM AWARENESS');
+      expect(joined).not.toMatch(/lom[eé]/i);
+    } finally {
+      (globalThis as unknown as { document: unknown }).document = prevDoc;
+    }
   });
 });

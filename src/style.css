@@ -2799,3 +2799,37 @@ h2 { font-size: 21px; margin: 0 0 6px; }
     padding: 6px 8px;
   }
 }
+
+.ar-preview-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ar-preview-title {
+  font-size: 14px;
+  font-weight: 900;
+  color: #fde047;
+}
+.ar-export-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.ar-export-tab {
+  min-height: 38px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 2px solid #334155;
+  background: #1e293b;
+  color: #e2e8f0;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.ar-export-tab.on {
+  background: linear-gradient(180deg, #fde047, #f59e0b);
+  border-color: #92400e;
+  color: #1c1203;
+}

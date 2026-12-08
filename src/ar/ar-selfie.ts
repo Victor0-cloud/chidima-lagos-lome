@@ -101,15 +101,16 @@ export function composeSelfieFrame(opts: {
   // Draw the 3D characters over the real-world camera image (not mirrored so poses/hands stay natural)
   ctx.drawImage(opts.webglCanvas, 0, 0, w, h);
 
-  // Optional Ride Chidima keepsake watermark
-  if (opts.includeWatermark !== false) {
-    const stamp = opts.locationLabel ? `Ride Chidima · ${opts.locationLabel}` : 'Ride Chidima';
+  // Optional subtle corner watermark only if requested for single-canvas calls
+  if (opts.includeWatermark) {
+    const cleanLoc = opts.locationLabel && !/lom[eé]/i.test(opts.locationLabel) ? opts.locationLabel : '';
+    const stamp = cleanLoc ? `RIDE CHIMA · ${cleanLoc}` : 'RIDE CHIMA · LAGOS TO DAKAR';
     ctx.save();
-    const fontSize = Math.max(13, Math.round(Math.min(w, h) * 0.026));
-    ctx.font = `700 ${fontSize}px system-ui, -apple-system, sans-serif`;
+    const fontSize = Math.max(13, Math.round(Math.min(w, h) * 0.025));
+    ctx.font = `800 ${fontSize}px system-ui, -apple-system, sans-serif`;
     ctx.textAlign = 'right';
     ctx.textBaseline = 'bottom';
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.58)';
     ctx.fillText(stamp, w - 16 + 1, h - 14 + 1);
     ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
     ctx.fillText(stamp, w - 16, h - 14);
@@ -117,6 +118,140 @@ export function composeSelfieFrame(opts: {
   }
 
   return out;
+}
+
+/**
+ * Renders the branded RIDE CHIMA · LAGOS TO DAKAR travel-poster photograph.
+ * Places decorative borders, vehicle badge, and Cancer & Autism Awareness banners
+ * in outer poster bands so the player's face, characters, and scenery are never covered.
+ */
+export function renderBrandedTravelPoster(
+  baseCanvas: HTMLCanvasElement,
+  opts: { locationLabel?: string } = {},
+): HTMLCanvasElement {
+  const srcW = Math.max(2, baseCanvas.width);
+  const srcH = Math.max(2, baseCanvas.height);
+  const minSide = Math.min(srcW, srcH);
+
+  const sidePad = Math.max(16, Math.round(minSide * 0.04));
+  const topBand = Math.max(66, Math.round(minSide * 0.145));
+  const bottomBand = Math.max(82, Math.round(minSide * 0.175));
+
+  const outW = srcW + sidePad * 2;
+  const outH = srcH + topBand + bottomBand;
+
+  const poster = document.createElement('canvas');
+  poster.width = outW;
+  poster.height = outH;
+  const ctx = poster.getContext('2d')!;
+
+  // 1. Travel-poster midnight-navy background + double gold border
+  const bgGrad = ctx.createLinearGradient(0, 0, 0, outH);
+  bgGrad.addColorStop(0, '#0a1526');
+  bgGrad.addColorStop(0.5, '#132746');
+  bgGrad.addColorStop(1, '#091120');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, outW, outH);
+
+  ctx.strokeStyle = '#f59e0b';
+  ctx.lineWidth = Math.max(4, Math.round(minSide * 0.008));
+  ctx.strokeRect(8, 8, outW - 16, outH - 16);
+
+  ctx.strokeStyle = 'rgba(253, 224, 71, 0.45)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(15, 15, outW - 30, outH - 30);
+
+  // 2. Top Header: RIDE CHIMA + LAGOS TO DAKAR + Stylized SUV Badge
+  const titleSize = Math.max(20, Math.round(topBand * 0.37));
+  const subSize = Math.max(12, Math.round(topBand * 0.21));
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = '#fde047';
+  ctx.font = `900 ${titleSize}px system-ui, -apple-system, sans-serif`;
+  ctx.fillText('RIDE CHIMA', sidePad + 4, 18);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `800 ${subSize}px system-ui, -apple-system, sans-serif`;
+  ctx.fillText('LAGOS TO DAKAR · WEST AFRICA EXPEDITION', sidePad + 5, 18 + titleSize + 3);
+
+  // Stylized Ride Chima Orange SUV badge on top-right
+  const carW = Math.max(54, Math.round(topBand * 0.85));
+  const carH = Math.round(carW * 0.46);
+  const carX = outW - sidePad - carW - 4;
+  const carY = Math.round((topBand - carH) * 0.5) + 4;
+  ctx.save();
+  ctx.fillStyle = '#f97316';
+  ctx.strokeStyle = '#fde047';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(carX, carY + carH * 0.34, carW, carH * 0.46, 6);
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.roundRect(carX + carW * 0.16, carY, carW * 0.62, carH * 0.42, 6);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#bae6fd';
+  ctx.fillRect(carX + carW * 0.22, carY + 3, carW * 0.48, carH * 0.26);
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath();
+  ctx.arc(carX + carW * 0.24, carY + carH * 0.84, carH * 0.18, 0, Math.PI * 2);
+  ctx.arc(carX + carW * 0.76, carY + carH * 0.84, carH * 0.18, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // 3. Center Photograph (completely unobstructed!)
+  ctx.drawImage(baseCanvas, sidePad, topBand, srcW, srcH);
+  ctx.strokeStyle = '#fde68a';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(sidePad - 1.5, topBand - 1.5, srcW + 3, srcH + 3);
+
+  // 4. Bottom Footer: SUPPORT CANCER AWARENESS & SUPPORT AUTISM AWARENESS
+  const footTop = topBand + srcH + 10;
+  const pillH = Math.max(26, Math.round(bottomBand * 0.36));
+  const pillGap = 10;
+  const pillW = Math.floor((srcW - pillGap) / 2);
+  const pillFont = Math.max(10, Math.round(pillH * 0.4));
+
+  // Cancer pill (Pink)
+  ctx.fillStyle = '#fce7f3';
+  ctx.strokeStyle = '#ec4899';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(sidePad, footTop, pillW, pillH, 999);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#9d174d';
+  ctx.font = `900 ${pillFont}px system-ui, -apple-system, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('🎗️ SUPPORT CANCER AWARENESS', sidePad + pillW / 2, footTop + pillH / 2);
+
+  // Autism pill (Blue)
+  const rightX = sidePad + pillW + pillGap;
+  ctx.fillStyle = '#e0f2fe';
+  ctx.strokeStyle = '#0284c7';
+  ctx.beginPath();
+  ctx.roundRect(rightX, footTop, pillW, pillH, 999);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#075985';
+  ctx.fillText('🧩 SUPPORT AUTISM AWARENESS', rightX + pillW / 2, footTop + pillH / 2);
+
+  // Optional clean location line (strictly never Lomé)
+  const rawLoc = (opts.locationLabel || '').trim();
+  const safeLoc = rawLoc && !/lom[eé]/i.test(rawLoc) ? `📍 ${rawLoc} · ` : '';
+  ctx.fillStyle = '#fde68a';
+  ctx.font = `700 ${Math.max(10, Math.round(bottomBand * 0.18))}px system-ui, -apple-system, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  ctx.fillText(
+    `${safeLoc}RIDE CHIMA · LAGOS TO DAKAR`,
+    outW / 2,
+    footTop + pillH + Math.max(6, Math.round(bottomBand * 0.08)),
+  );
+
+  return poster;
 }
 
 /**
@@ -204,7 +339,9 @@ export class ArSelfieController {
   private rafId = 0;
   private disposed = false;
   private startTime = performance.now();
-  private lastCapturedFullUrl = '';
+  private lastBrandedUrl = '';
+  private lastOriginalUrl = '';
+  private exportMode: 'branded' | 'original' = 'branded';
   private savedCurrentShot = false;
 
   // Pointer drag & pinch state
@@ -261,7 +398,7 @@ export class ArSelfieController {
           </div>
           <div class="ar-top-right">
             <button type="button" id="ar-btn-flip" class="ar-icon-btn" title="Switch camera" aria-label="Switch camera">🔄</button>
-            <button type="button" id="ar-btn-close" class="ar-close-btn" aria-label="Close AR Selfie">✕ Close</button>
+            <button type="button" id="ar-btn-close" class="ar-close-btn" aria-label="Back to Game">← BACK TO GAME</button>
           </div>
         </div>
 
@@ -315,12 +452,20 @@ export class ArSelfieController {
 
         <div id="ar-preview-panel" class="ar-preview-panel hidden">
           <div class="ar-preview-card">
+            <div class="ar-preview-top">
+              <span class="ar-preview-title">📸 Photo Ready</span>
+              <button type="button" id="ar-btn-preview-back" class="ar-close-btn">← BACK TO GAME</button>
+            </div>
+            <div class="ar-export-tabs" role="group" aria-label="Photo export style">
+              <button type="button" class="ar-export-tab on" data-export="branded">🎨 Branded Photo (Default)</button>
+              <button type="button" class="ar-export-tab" data-export="original">📷 Original Photo</button>
+            </div>
             <img id="ar-preview-img" alt="AR Selfie preview with Chidima and Uju" />
             <div class="ar-preview-actions">
-              <button type="button" id="ar-btn-retake" class="ar-btn ghost">🔄 Retake</button>
-              <button type="button" id="ar-btn-save" class="ar-btn amber">🏆 Save to Album</button>
-              <button type="button" id="ar-btn-download" class="ar-btn slate">⬇️ Download</button>
-              <button type="button" id="ar-btn-share" class="ar-btn primary">📤 Share</button>
+              <button type="button" id="ar-btn-retake" class="ar-btn ghost">🔄 RETAKE PHOTO</button>
+              <button type="button" id="ar-btn-save" class="ar-btn amber">💾 SAVE PHOTO</button>
+              <button type="button" id="ar-btn-download" class="ar-btn slate">⬇️ DOWNLOAD</button>
+              <button type="button" id="ar-btn-share" class="ar-btn primary">📤 SHARE PHOTO</button>
             </div>
           </div>
         </div>
@@ -622,7 +767,7 @@ export class ArSelfieController {
     this.renderer.render(this.scene, this.camera);
 
     const rect = this.stageEl.getBoundingClientRect();
-    const outCanvas = composeSelfieFrame({
+    const originalCanvas = composeSelfieFrame({
       video: this.videoEl,
       videoWidth: this.videoEl.videoWidth,
       videoHeight: this.videoEl.videoHeight,
@@ -631,52 +776,72 @@ export class ArSelfieController {
       height: rect.height || window.innerHeight,
       mirrorVideo: this.facingMode === 'user',
       locationLabel: this.opts.locationLabel || this.opts.countryName,
-      includeWatermark: this.includeWatermark,
+      includeWatermark: false,
     });
 
-    this.lastCapturedFullUrl = outCanvas.toDataURL('image/jpeg', 0.88);
+    const brandedCanvas = renderBrandedTravelPoster(originalCanvas, {
+      locationLabel: this.opts.locationLabel || this.opts.countryName,
+    });
+
+    this.lastOriginalUrl = originalCanvas.toDataURL('image/jpeg', 0.9);
+    this.lastBrandedUrl = brandedCanvas.toDataURL('image/jpeg', 0.9);
+    this.exportMode = this.includeWatermark ? 'branded' : 'original';
     this.savedCurrentShot = false;
     this.saveBtn.disabled = false;
-    this.saveBtn.textContent = '🏆 Save to Album';
+    this.saveBtn.textContent = '💾 SAVE PHOTO';
 
-    this.previewImg.src = this.lastCapturedFullUrl;
+    this.syncExportPreview();
     this.previewPanel.classList.remove('hidden');
     this.controlsDock.classList.add('hidden');
   }
 
+  private activeExportUrl(): string {
+    return this.exportMode === 'original' ? this.lastOriginalUrl : this.lastBrandedUrl;
+  }
+
+  private syncExportPreview(): void {
+    this.previewImg.src = this.activeExportUrl();
+    this.overlay.querySelectorAll<HTMLButtonElement>('[data-export]').forEach((b) => {
+      b.classList.toggle('on', b.dataset.export === this.exportMode);
+    });
+  }
+
   private async saveToAlbum(): Promise<void> {
-    if (!this.lastCapturedFullUrl || this.savedCurrentShot) return;
+    const url = this.activeExportUrl();
+    if (!url || this.savedCurrentShot) return;
     this.savedCurrentShot = true;
     this.saveBtn.disabled = true;
     this.saveBtn.textContent = '⏳ Saving...';
-    const compact = await scaleDataUrlForMemory(this.lastCapturedFullUrl, 540, 0.78);
+    const compact = await scaleDataUrlForMemory(url, 580, 0.8);
     this.opts.onSaveToAlbum(compact);
-    this.saveBtn.textContent = '✅ Saved!';
+    this.saveBtn.textContent = '✅ SAVED!';
   }
 
   private downloadShot(): void {
-    if (!this.lastCapturedFullUrl) return;
+    const url = this.activeExportUrl();
+    if (!url) return;
     const a = document.createElement('a');
-    a.href = this.lastCapturedFullUrl;
-    a.download = `ride-chidima-selfie-${Date.now()}.jpg`;
+    a.href = url;
+    a.download = `ride-chima-${this.exportMode}-${Date.now()}.jpg`;
     document.body.appendChild(a);
     a.click();
     a.remove();
   }
 
   private async shareShot(): Promise<void> {
-    if (!this.lastCapturedFullUrl) return;
+    const url = this.activeExportUrl();
+    if (!url) return;
     try {
-      const res = await fetch(this.lastCapturedFullUrl);
+      const res = await fetch(url);
       const blob = await res.blob();
-      const file = new File([blob], 'ride-chidima-ar-selfie.jpg', { type: 'image/jpeg' });
+      const file = new File([blob], `ride-chima-${this.exportMode}.jpg`, { type: 'image/jpeg' });
       const nav = navigator as Navigator & {
         canShare?: (data: ShareData) => boolean;
       };
       if (nav.share && (!nav.canShare || nav.canShare({ files: [file] }))) {
         await nav.share({
-          title: 'Ride Chidima AR Selfie',
-          text: `Selfie with Chidima & Uju at ${this.opts.locationLabel || this.opts.countryName}!`,
+          title: 'RIDE CHIMA · LAGOS TO DAKAR',
+          text: 'RIDE CHIMA — Lagos to Dakar! Support Cancer & Autism Awareness.',
           files: [file],
         });
         return;
@@ -693,7 +858,18 @@ export class ArSelfieController {
     document.addEventListener('visibilitychange', this.handleVisibilityChange);
 
     this.overlay.querySelector('#ar-btn-close')?.addEventListener('click', () => this.close());
+    this.overlay.querySelector('#ar-btn-preview-back')?.addEventListener('click', () => this.close());
     this.overlay.querySelector('#ar-btn-err-close')?.addEventListener('click', () => this.close());
+
+    this.overlay.querySelectorAll<HTMLButtonElement>('[data-export]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.exportMode = btn.dataset.export === 'original' ? 'original' : 'branded';
+        this.savedCurrentShot = false;
+        this.saveBtn.disabled = false;
+        this.saveBtn.textContent = '💾 SAVE PHOTO';
+        this.syncExportPreview();
+      });
+    });
     this.overlay.querySelector('#ar-btn-retry')?.addEventListener('click', () => void this.startCamera());
     this.flipBtn.addEventListener('click', () => void this.switchCamera());
     this.overlay.querySelector('#ar-btn-shutter')?.addEventListener('click', () => this.captureSelfie());
