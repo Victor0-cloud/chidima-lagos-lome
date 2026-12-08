@@ -220,17 +220,93 @@ async function fallbackVisionPlusDallE3(
   return { ok: false, status: 502, message: 'No image generation model enabled on this OpenAI key.' };
 }
 
+function bytesToBase64(bytes: Uint8Array): string {
+  let bin = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(bin);
+}
+
+async function blobToBase64(blob: Blob): Promise<{ mime: string; b64: string }> {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  return {
+    mime: blob.type || 'image/jpeg',
+    b64: bytesToBase64(bytes),
+  };
+}
+
+async function convertWithGemini(
+  geminiKey: string,
+  playerMime: string,
+  playerBytes: Uint8Array,
+  prompt: string,
+  refBlobs: Array<{ blob: Blob; name: string }>,
+): Promise<{ ok: true; dataUrl: string } | { ok: false; status: number; message: string }> {
+  const parts: Array<{ text?: string; inlineData?: { mimeType: string; data: string } }> = [
+    { text: prompt },
+    { inlineData: { mimeType: playerMime, data: bytesToBase64(playerBytes) } },
+  ];
+  for (const r of refBlobs) {
+    const encoded = await blobToBase64(r.blob);
+    parts.push({ inlineData: { mimeType: encoded.mime, data: encoded.b64 } });
+  }
+
+  let lastStatus = 502;
+  let lastMsg = 'Gemini portrait generation failed.';
+
+  for (const model of ['gemini-2.5-flash-image', 'gemini-2.0-flash-exp-image-generation'] as const) {
+    const resp = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts }],
+          generationConfig: { responseModalities: ['TEXT', 'IMAGE'] },
+        }),
+      },
+    );
+
+    const json = (await resp.json()) as {
+      candidates?: Array<{
+        content?: {
+          parts?: Array<{ inlineData?: { mimeType?: string; data?: string } }>;
+        };
+      }>;
+      error?: { message?: string };
+    };
+
+    if (!resp.ok) {
+      lastStatus = resp.status;
+      lastMsg = json?.error?.message || `Gemini ${model} failed.`;
+      if (resp.status === 404 || /not found|not supported/i.test(lastMsg)) continue;
+      return { ok: false, status: resp.status, message: lastMsg };
+    }
+
+    const imgPart = json?.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data);
+    if (imgPart?.inlineData?.data) {
+      const mime = imgPart.inlineData.mimeType || 'image/png';
+      return { ok: true, dataUrl: `data:${mime};base64,${imgPart.inlineData.data}` };
+    }
+  }
+
+  return { ok: false, status: lastStatus, message: lastMsg };
+}
+
 export default async function handler(req: ReqLike, res: ResLike): Promise<void> {
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'Method not allowed' });
     return;
   }
 
+  const geminiKey = typeof process !== 'undefined' ? process?.env?.GEMINI_API_KEY : undefined;
   const apiKey = typeof process !== 'undefined' ? process?.env?.OPENAI_API_KEY : undefined;
-  if (!apiKey) {
+  if (!geminiKey && !apiKey) {
     res.status(503).json({
       code: 'MISSING_API_KEY',
-      error: 'OPENAI_API_KEY is not configured in Vercel environment variables yet.',
+      error: 'Add GEMINI_API_KEY or OPENAI_API_KEY in Vercel environment variables.',
     });
     return;
   }
@@ -278,6 +354,24 @@ export default async function handler(req: ReqLike, res: ResLike): Promise<void>
   }
 
   try {
+    // 0. Prefer Gemini image-to-image if GEMINI_API_KEY is configured
+    if (geminiKey) {
+      const gRes = await convertWithGemini(geminiKey, parsed.mime, parsed.bytes, prompt, refBlobs);
+      if (gRes.ok) {
+        res.status(200).json({ imageDataUrl: gRes.dataUrl });
+        return;
+      }
+      if (!apiKey) {
+        res.status(gRes.status).json({ error: gRes.message });
+        return;
+      }
+    }
+
+    if (!apiKey) {
+      res.status(503).json({ code: 'MISSING_API_KEY', error: 'No portrait API key available.' });
+      return;
+    }
+
     // 1. Try gpt-image-1.5 / gpt-image-1 / gpt-image-1-mini
     let lastUnavailableStatus = 503;
     let lastUnavailableMsg = 'Image generation model unavailable.';

@@ -50,12 +50,14 @@ describe('2D Portrait Conversion Engine (OpenAI gpt-image-1)', () => {
 
   it('validates HTTP method, missing API key, and invalid payloads safely without crashing', async () => {
     const prevKey = process.env.OPENAI_API_KEY;
+    const prevGem = process.env.GEMINI_API_KEY;
     try {
       const m1 = createMockRes();
       await handler({ method: 'GET' }, m1.res);
       expect(m1.out.statusCode).toBe(405);
 
       delete process.env.OPENAI_API_KEY;
+      delete process.env.GEMINI_API_KEY;
       const m2 = createMockRes();
       await handler({ method: 'POST', body: { imageDataUrl: 'data:image/jpeg;base64,AAAA' } }, m2.res);
       expect(m2.out.statusCode).toBe(503);
@@ -68,6 +70,8 @@ describe('2D Portrait Conversion Engine (OpenAI gpt-image-1)', () => {
     } finally {
       if (prevKey !== undefined) process.env.OPENAI_API_KEY = prevKey;
       else delete process.env.OPENAI_API_KEY;
+      if (prevGem !== undefined) process.env.GEMINI_API_KEY = prevGem;
+      else delete process.env.GEMINI_API_KEY;
     }
   });
 });
