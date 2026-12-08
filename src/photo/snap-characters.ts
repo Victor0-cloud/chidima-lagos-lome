@@ -426,6 +426,7 @@ export function createSnapUju(): THREE.Group {
 
   // 4. Arms: cheerful open wave outward (-X) + peace sign ✌️ (+X)
   const armWave = new THREE.Group();
+  armWave.name = 'arm-wave';
   armWave.position.set(-0.2, 0.89, 0.02);
   armWave.rotation.z = -0.95;
   armWave.rotation.x = -0.18;
@@ -446,6 +447,7 @@ export function createSnapUju(): THREE.Group {
   root.add(armWave);
 
   const armPeace = new THREE.Group();
+  armPeace.name = 'arm-peace';
   armPeace.position.set(0.2, 0.89, 0.04);
   const upR = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.14, 6, 12), orangeHoodie);
   upR.position.set(0.06, -0.07, 0.04);
@@ -467,6 +469,7 @@ export function createSnapUju(): THREE.Group {
 
   // 5. Head, Glossy Purple Heart Headphones & Rainbow Locs + Bow
   const headPivot = new THREE.Group();
+  headPivot.name = 'head-pivot';
   headPivot.position.set(0, 1.15, 0.03);
   headPivot.rotation.z = 0.05;
   buildCartoonFace(headPivot, skin, true, true);
@@ -582,6 +585,7 @@ export function createSnapChidima(): THREE.Group {
 
   // 5. Arms: left hand relaxed (-X), right arm raised giving 👍 Thumbs-Up! (+X)
   const armLeft = new THREE.Group();
+  armLeft.name = 'arm-left';
   armLeft.position.set(-0.21, 0.91, 0.02);
   armLeft.rotation.z = -0.25;
   const slL = new THREE.Mesh(new THREE.CapsuleGeometry(0.054, 0.25, 6, 12), orangeHoodie);
@@ -592,6 +596,7 @@ export function createSnapChidima(): THREE.Group {
   root.add(armLeft);
 
   const armThumb = new THREE.Group();
+  armThumb.name = 'arm-thumb';
   armThumb.position.set(0.21, 0.91, 0.04);
   const upR = new THREE.Mesh(new THREE.CapsuleGeometry(0.054, 0.13, 6, 12), orangeHoodie);
   upR.position.set(0.06, -0.07, 0.04);
@@ -615,6 +620,7 @@ export function createSnapChidima(): THREE.Group {
 
   // 6. Head, Freckles, Glossy Purple Eyes & Rainbow Braids w/ Gold Cuffs
   const headPivot = new THREE.Group();
+  headPivot.name = 'head-pivot';
   headPivot.position.set(0, 1.21, 0.03);
   headPivot.rotation.z = -0.04;
   buildCartoonFace(headPivot, skin, true, false);

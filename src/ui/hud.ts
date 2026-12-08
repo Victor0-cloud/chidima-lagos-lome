@@ -144,6 +144,7 @@ export interface Hud {
   onCausePick: (cause: CharityCause) => void;
   onAlbumOpen: () => void;
   onCameraOpen: () => void;
+  onArSelfieOpen: () => void;
   onChoice: (id: string) => void;
   onMusicToggle: () => void;
   onMusicVolChange: (vol: number) => void;
@@ -788,6 +789,10 @@ export function mountHud(root: HTMLElement): Hud {
                   <span class="ms-ico">📸</span>
                   <span class="ms-lbl">Camera Studio</span>
                 </button>
+                <button type="button" class="ms-tile amber" id="btn-ar-selfie-top">
+                  <span class="ms-ico">🤳</span>
+                  <span class="ms-lbl">Selfie with Chidima &amp; Uju</span>
+                </button>
                 <button type="button" class="ms-tile amber" id="btn-album-top">
                   <span class="ms-ico">🏆</span>
                   <span class="ms-lbl">Memory Album</span>
@@ -1172,6 +1177,7 @@ export function mountHud(root: HTMLElement): Hud {
   let onCausePick: Hud['onCausePick'] = () => {};
   let onAlbumOpen: Hud['onAlbumOpen'] = () => {};
   let onCameraOpen: Hud['onCameraOpen'] = () => {};
+  let onArSelfieOpen: Hud['onArSelfieOpen'] = () => {};
   let onChoice: Hud['onChoice'] = () => {};
   let onPause: Hud['onPause'] = () => {};
   let onRestart: Hud['onRestart'] = () => {};
@@ -1500,6 +1506,10 @@ export function mountHud(root: HTMLElement): Hud {
   root.querySelector('#btn-camera-top')!.addEventListener('click', () => {
     closeMenu();
     onCameraOpen();
+  });
+  root.querySelector('#btn-ar-selfie-top')!.addEventListener('click', () => {
+    closeMenu();
+    onArSelfieOpen();
   });
   root.querySelector('#btn-album-top')!.addEventListener('click', () => {
     closeMenu();
@@ -2181,6 +2191,12 @@ export function mountHud(root: HTMLElement): Hud {
     },
     get onCameraOpen() {
       return onCameraOpen;
+    },
+    set onArSelfieOpen(fn) {
+      onArSelfieOpen = fn;
+    },
+    get onArSelfieOpen() {
+      return onArSelfieOpen;
     },
     set onChoice(fn) {
       onChoice = fn;

@@ -248,6 +248,7 @@ type Modal =
   | 'jamestown'
   | 'ouaga'
   | 'bassam'
+  | 'ar-selfie'
   | null;
 
 const BORDER_ID = 'eight-point-border';
@@ -774,6 +775,10 @@ export function startGame(root: HTMLElement): void {
   hud.onCameraOpen = () => {
     if (mode === 'title') return;
     openPhotoStudioForCurrentSpot();
+  };
+  hud.onArSelfieOpen = () => {
+    if (mode === 'title') return;
+    void openArSelfieBooth();
   };
   let roadsideBuilt = false;
   let zChunkNodes: THREE.Object3D[] = [];
@@ -3195,6 +3200,47 @@ export function startGame(root: HTMLElement): void {
       }
       renderRpsView();
     }
+  }
+
+  async function openArSelfieBooth(): Promise<void> {
+    if (modal === 'ar-selfie') return;
+    const prevModal = modal;
+    const prevMode = mode;
+    const prevSpeed = body.speed;
+    body.speed = 0;
+    modal = 'ar-selfie';
+    mode = 'card';
+    const activeCountry = state.countryId;
+    const loc = whereLabel();
+
+    const { ArSelfieController } = await import('./ar/ar-selfie');
+    new ArSelfieController({
+      locationLabel: loc,
+      countryName: countryById(activeCountry).name,
+      qualityTier: graphicsQuality,
+      onShutterSound: () => shutterSound(),
+      onSaveToAlbum: (compactDataUrl) => {
+        TravelMemoryManager.save(festival, {
+          id: `mem-ar-selfie-${Date.now()}`,
+          countryId: activeCountry,
+          city: loc,
+          landmark: `${countryById(activeCountry).name} Real-Life AR`,
+          activity: 'Real-Life AR Selfie',
+          characters: 'Player, Chidima & Uju',
+          photoDataUrl: compactDataUrl,
+          achievement: 'AR Selfie Explorer',
+          day: state.day,
+          caption: `Real-life AR selfie with Chidima & Uju at ${loc}!`,
+        });
+        persist();
+        hud.pilotNotice('📸 AR Selfie saved to your Travel Memory Album!', 2400);
+      },
+      onClose: () => {
+        modal = prevModal;
+        mode = prevMode;
+        body.speed = prevSpeed;
+      },
+    });
   }
 
   function openPhotoStudioForCurrentSpot(): void {
