@@ -33,6 +33,10 @@ export interface ChidimaRig {
   addDonor: (name: string) => void;
   addSponsor: (name: string, tier: SponsorTier) => { ok: boolean; reason?: string };
   setCharityLivery: () => void;
+  /** Ad manifest ML350 decal: a 3:1 artwork on both rear doors (the two corporate side slots). Null removes it. */
+  setDecal: (art: HTMLCanvasElement | null) => void;
+  /** Optional coin-store paint job. Null restores the factory orange. */
+  setPaint: (hex: number | null) => void;
 }
 
 /**
@@ -41,6 +45,7 @@ export interface ChidimaRig {
  */
 export function createChidima(): ChidimaRig {
   sponsorUsed.clear();
+  decalMeshes = [];
 
   const core = buildW166Core({
     groupName: 'chidima',
@@ -50,6 +55,8 @@ export function createChidima(): ChidimaRig {
     includeInteriorCabin: true,
   });
   const { group, headMat, drlMat, brakeMat, beams, mlBodyPaint, kenneyPaint } = core;
+  const factoryPaint = mlBodyPaint.color.getHex();
+  const factoryKenney = kenneyPaint.color.getHex();
 
   // Front-angled cabin fill so Chidima & Uju (plus hands on steering wheel) read brightly inside windshield & side windows
   const cabinLight = new THREE.PointLight(0xfff6e8, 1.25, 2.6);
@@ -282,6 +289,12 @@ export function createChidima(): ChidimaRig {
       donorMap.needsUpdate = true;
     },
     addSponsor: (name, tier) => placeSponsor(group, name, tier),
+    setDecal: (art) => placeDecal(group, art),
+    setPaint: (hex) => {
+      if (mlBodyPaint.map) return; // charity livery wins
+      mlBodyPaint.color.set(hex ?? factoryPaint);
+      kenneyPaint.color.set(hex ?? factoryKenney);
+    },
     setCharityLivery: () => {
       const map = new THREE.CanvasTexture(liveryCanvas());
       map.colorSpace = THREE.SRGBColorSpace;
@@ -477,6 +490,52 @@ function placeSponsor(group: THREE.Group, name: string, tier: SponsorTier): { ok
   mesh.rotation.set(slot.rx, slot.ry, 0);
   group.add(mesh);
   return { ok: true };
+}
+
+/** Corporate side slots (rear doors) reused by the manifest decal so a Dev sponsor can't stack on top of it. */
+const DECAL_SLOTS = [5, 6];
+let decalMeshes: THREE.Mesh[] = [];
+
+function placeDecal(group: THREE.Group, art: HTMLCanvasElement | null): void {
+  for (const mesh of decalMeshes) {
+    group.remove(mesh);
+    mesh.geometry.dispose();
+    (mesh.material as THREE.MeshStandardMaterial).map?.dispose();
+    (mesh.material as THREE.Material).dispose();
+  }
+  decalMeshes = [];
+  for (const i of DECAL_SLOTS) sponsorUsed.delete(i);
+  if (!art) return;
+  const map = new THREE.CanvasTexture(art);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+  const mat = new THREE.MeshStandardMaterial({
+    map,
+    roughness: 0.38,
+    metalness: 0.05,
+    transparent: true,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  });
+  for (const i of DECAL_SLOTS) {
+    const slot = SPONSOR_SLOTS[i];
+    sponsorUsed.add(i);
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(slot.w, slot.h), mat);
+    mesh.position.set(slot.x, slot.y, slot.z);
+    mesh.rotation.set(slot.rx, slot.ry, 0);
+    mesh.name = 'ml350-decal';
+    group.add(mesh);
+    decalMeshes.push(mesh);
+  }
+}
+
+/** Redraw hook: call after the decal canvas content changes (e.g. its image finished loading). */
+export function refreshDecal(): void {
+  for (const mesh of decalMeshes) {
+    const map = (mesh.material as THREE.MeshStandardMaterial).map;
+    if (map) map.needsUpdate = true;
+  }
 }
 
 export function seedPreviewSponsors(rig: ChidimaRig): void {

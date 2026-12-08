@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="512" viewBox="0 0 1024 512"><rect width="1024" height="512" fill="#7f1d1d"/>
+<path d="M0 0 H1024 V120 Q512 200 0 120Z" fill="#991b1b"/>
+<g transform="translate(830 280)"><rect x="-70" y="-150" width="140" height="280" rx="30" fill="#be123c" stroke="#fff8ec" stroke-width="8"/><rect x="-40" y="-190" width="80" height="50" rx="10" fill="#fff8ec"/>
+<rect x="-70" y="-40" width="140" height="70" fill="#fff8ec"/><text y="8" text-anchor="middle" font-family="'Avenir Next','Segoe UI','Helvetica Neue',Arial,sans-serif" font-weight="900" font-size="34" fill="#be123c">ZOBO</text>
+<circle cx="-130" cy="90" r="22" fill="#16a34a"/><circle cx="130" cy="-60" r="16" fill="#facc15"/></g>
+<text x="60" y="180" font-family="'Avenir Next','Segoe UI','Helvetica Neue',Arial,sans-serif" font-weight="900" font-size="92" fill="#fff8ec" textLength="620" lengthAdjust="spacingAndGlyphs">Mama Ngozi's</text>
+<text x="64" y="285" font-family="'Avenir Next','Segoe UI','Helvetica Neue',Arial,sans-serif" font-weight="900" font-size="120" fill="#fda4af">Zobo</text>
+<text x="64" y="350" font-family="'Avenir Next','Segoe UI','Helvetica Neue',Arial,sans-serif" font-weight="700" font-size="36" fill="#fff8ec">Cold hibiscus drink · ginger kick</text>
+<g><rect x="624" y="454" width="380" height="40" rx="20" fill="#0b1220" fill-opacity="0.78" stroke="#fde68a" stroke-width="3"/><text x="814" y="481" text-anchor="middle" font-family="'Avenir Next','Segoe UI','Helvetica Neue',Arial,sans-serif" font-weight="800" font-size="20" fill="#fde68a" textLength="340" lengthAdjust="spacingAndGlyphs">SAMPLE AD · FICTIONAL BRAND</text></g></svg>

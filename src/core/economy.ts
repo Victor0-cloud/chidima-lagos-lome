@@ -75,7 +75,7 @@ export function addCampaign(state: GameState, usd: number): GameState {
 
 export function campaignLabel(raised: number): string {
   const n = Math.max(0, Math.round(raised));
-  return `$${n.toLocaleString('en-US')} / $${CAMPAIGN_GOAL.toLocaleString('en-US')}`;
+  return `$${n.toLocaleString('en-US')} / $${CAMPAIGN_GOAL.toLocaleString('en-US')} TOKEN`;
 }
 
 export function formatUsd(amount: number): string {

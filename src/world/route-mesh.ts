@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { facadeTexture, grassDetailTexture, wallColor } from '../render/facades';
+import { facadeBoxMesh, grassDetailTexture, wallColor } from '../render/facades';
 import { groundTintAt } from './ground-cover';
 import {
   BURKINA_Z,
@@ -108,6 +108,10 @@ export function buildRouteWorld(scene: THREE.Scene, people: Person[] = []): void
     roughness: 0.84,
     side: THREE.DoubleSide,
   });
+  // Auto weather: wet sheen + puddle glints in rain; terrain darkens slightly when soaked.
+  asphalt.userData.wetSurface = 'road';
+  terrainMat.userData.wetSurface = 'ground';
+  dirt.userData.wetSurface = 'ground';
 
   // Segment 1: Badagry highway & Creek Bridge (696 .. NIGHT_Z+2), overlapping Lagos city road seamlessly
   ribbon(scene, 696, NIGHT_Z + 4, 3, ROAD_HALF + 3.2, dirt, 0.008);
@@ -187,30 +191,46 @@ function ribbonBand(
   latRight: number,
   material: THREE.Material,
   yLift: number,
+  uvOrigin = z0,
 ): void {
+  const chunkSpan = Math.max(step * 10, Math.floor(360 / step) * step);
+  if (z1 - z0 > chunkSpan + step) {
+    for (let c0 = z0; c0 < z1; c0 += chunkSpan) {
+      const c1 = Math.min(z1, c0 + chunkSpan);
+      if (c1 > c0) ribbonBand(scene, c0, c1, step, latLeft, latRight, material, yLift, uvOrigin);
+    }
+    return;
+  }
   const positions: number[] = [];
   const uvs: number[] = [];
   const indices: number[] = [];
-  const count = Math.floor((z1 - z0) / step) + 1;
+  const count = Math.ceil((z1 - z0) / step) + 1;
   for (let i = 0; i < count; i++) {
     const z = Math.min(z1, z0 + i * step);
     const left = edge(z, latLeft, yLift);
     const right = edge(z, latRight, yLift);
     positions.push(left.x, left.y, left.z, right.x, right.y, right.z);
-    uvs.push(0, (z - z0) / 14, 1, (z - z0) / 14);
+    uvs.push(0, (z - uvOrigin) / 14, 1, (z - uvOrigin) / 14);
     if (i > 0) {
       const a = (i - 1) * 2;
       // Upward (+Y) counter-clockwise winding: (left, nextLeft, right) and (right, nextLeft, nextRight)
       indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
     }
+    if (z >= z1) break;
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geo.setIndex(indices);
   geo.computeVertexNormals();
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
   const mesh = new THREE.Mesh(geo, material);
   mesh.receiveShadow = true;
+  mesh.matrixAutoUpdate = false;
+  mesh.updateMatrix();
+  mesh.userData.minZ = z0 - 6;
+  mesh.userData.maxZ = z1 + 6;
   scene.add(mesh);
 }
 
@@ -223,20 +243,30 @@ function edge(z: number, lateral: number, lift: number): { x: number; y: number;
  * Monotonic, non-folding terrain mesh: every row sits at exact `worldZ = z` and strictly increasing `worldX = centerX(z) + dx`.
  * Because `worldZ` never shifts by `-sin(heading) * lat`, outer terrain can NEVER fold over curves or create walls over the road!
  */
-function terrainSpan(scene: THREE.Scene, z0: number, z1: number, material: THREE.Material): void {
+function terrainSpan(scene: THREE.Scene, z0: number, z1: number, material: THREE.Material, uvOrigin = z0): void {
   const stepZ = 10;
+  const chunkSpan = 360;
+  if (z1 - z0 > chunkSpan + stepZ) {
+    for (let c0 = z0; c0 < z1; c0 += chunkSpan) {
+      const c1 = Math.min(z1, c0 + chunkSpan);
+      if (c1 > c0) terrainSpan(scene, c0, c1, material, uvOrigin);
+    }
+    return;
+  }
   const dxs = [
     -260, -180, -120, -90, -60, -34, -22, -16.5, -13.2, 0, 13.2, 16.5, 22, 34, 60, 90, 120, 180, 260,
   ];
-  const rows = Math.floor((z1 - z0) / stepZ) + 1;
+  const maxSteps = Math.ceil((z1 - z0) / stepZ) + 1;
   const positions: number[] = [];
   const uvs: number[] = [];
   const colors: number[] = [];
   const tint = new THREE.Color();
   const indices: number[] = [];
+  let rows = 0;
 
-  for (let iz = 0; iz < rows; iz++) {
+  for (let iz = 0; iz < maxSteps; iz++) {
     const z = Math.min(z1, z0 + iz * stepZ);
+    rows++;
     const cx = centerX(z);
     const cy = centerY(z);
     const inBridgeGorge = z > BRIDGE.z0 - 10 && z < BRIDGE.z1 + 10;
@@ -262,10 +292,11 @@ function terrainSpan(scene: THREE.Scene, z0: number, z1: number, material: THREE
 
       positions.push(cx + dx, y, z);
       // ~5.5 m grass tiles, square in both directions
-      uvs.push(dx / 5.5, (z - z0) / 5.5);
+      uvs.push(dx / 5.5, (z - uvOrigin) / 5.5);
       groundTintAt(z, dx, coastDepth !== null, tint);
       colors.push(tint.r, tint.g, tint.b);
     }
+    if (z >= z1) break;
   }
 
   const cols = dxs.length;
@@ -281,8 +312,14 @@ function terrainSpan(scene: THREE.Scene, z0: number, z1: number, material: THREE
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geo.setIndex(indices);
   geo.computeVertexNormals();
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
   const mesh = new THREE.Mesh(geo, material);
   mesh.receiveShadow = true;
+  mesh.matrixAutoUpdate = false;
+  mesh.updateMatrix();
+  mesh.userData.minZ = z0 - 6;
+  mesh.userData.maxZ = z1 + 6;
   scene.add(mesh);
 }
 
@@ -798,12 +835,7 @@ function buildTownCluster(
       plinth.receiveShadow = true;
       scene.add(plinth);
 
-      const bMat = new THREE.MeshStandardMaterial({
-        map: facadeTexture(wallColor(idx + Math.round(zCenter / 100)), shops[idx % 2]),
-        roughness: 0.48,
-        metalness: 0.08,
-      });
-      const bldg = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), bMat);
+      const bldg = facadeBoxMesh(w, h, d, wallColor(idx + Math.round(zCenter / 100)), shops[idx % 2]);
       bldg.position.set(pose.x, pose.y + 0.22 + h / 2, pose.z);
       bldg.rotation.y = pose.heading;
       bldg.castShadow = true;

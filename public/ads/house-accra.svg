@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="512" viewBox="0 0 1024 512"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0f3d2e"/><stop offset="1" stop-color="#14233b"/></linearGradient>
+<linearGradient id="amb" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffb020"/><stop offset="1" stop-color="#ff6a13"/></linearGradient></defs>
+<rect width="1024" height="512" fill="url(#bg)"/>
+<path d="M0 420 L1024 340 L1024 512 L0 512Z" fill="#ff4d12" opacity="0.16"/>
+<path d="M0 455 L1024 395 L1024 420 L0 480Z" fill="#facc15" opacity="0.35"/>
+<rect x="14" y="14" width="996" height="484" rx="26" fill="none" stroke="#f59e0b" stroke-width="6"/>
+<text x="70" y="128" font-family="'Avenir Next','Segoe UI','Helvetica Neue',Arial,sans-serif" font-weight="900" font-size="150" fill="#fff8ec" fill-opacity="0.1">ACCRA</text>
+<text x="70" y="120" font-family="'Avenir Next','Segoe UI','Helvetica Neue',Arial,sans-serif" font-weight="800" font-size="34" fill="#86efac" letter-spacing="6">ACCRA · RIDE CHIDIMA</text>
+<text x="66" y="250" font-family="'Avenir Next','Segoe UI','Helvetica Neue',Arial,sans-serif" font-weight="900" font-size="72" fill="#fff8ec" textLength="660" lengthAdjust="spacingAndGlyphs">Your brand on the Accra road</text>
+<text x="70" y="330" font-family="'Avenir Next','Segoe UI','Helvetica Neue',Arial,sans-serif" font-weight="800" font-size="32" fill="#fde68a" textLength="640" lengthAdjust="spacingAndGlyphs">LED billboards · building banners · ML350 decal</text>
+<rect x="66" y="380" width="560" height="64" rx="32" fill="url(#amb)"/>
+<text x="346" y="424" text-anchor="middle" font-family="'Avenir Next','Segoe UI','Helvetica Neue',Arial,sans-serif" font-weight="900" font-size="34" fill="#14233b" textLength="480" lengthAdjust="spacingAndGlyphs">ridechidima.fun/advertise</text>
+<g transform="translate(860 330)"><circle r="70" fill="#facc15" stroke="#92400e" stroke-width="9.8"/><circle r="50.4" fill="none" stroke="#fde68a" stroke-width="5.6000000000000005"/><text y="25.2" text-anchor="middle" font-family="'Avenir Next','Segoe UI','Helvetica Neue',Arial,sans-serif" font-weight="900" font-size="73.5" fill="#92400e">C</text></g></svg>

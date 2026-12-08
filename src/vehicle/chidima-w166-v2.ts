@@ -365,10 +365,16 @@ export function buildW166Core(options: W166CoreOptions = {}): W166CoreRig {
   const beams = addLightBeams(group);
 
   let steeringWheelPivot: THREE.Object3D | undefined;
+  mergeSubtreeByMaterial(rearAssembly);
+  mergeSubtreeByMaterial(sideAssembly);
+  mergeSubtreeByMaterial(roofAssembly);
   group.add(frontAssembly, rearAssembly, sideAssembly, roofAssembly);
   if (options.includeInteriorCabin !== false) {
     const interiorAssembly = buildW166Interior(chromeMat, brushedSilverMat, matteTrimMat);
     steeringWheelPivot = interiorAssembly.getObjectByName('w166-steering-wheel');
+    if (steeringWheelPivot) {
+      mergeSubtreeByMaterial(interiorAssembly, new Set([steeringWheelPivot]));
+    }
     group.add(interiorAssembly);
   }
 
@@ -544,6 +550,46 @@ export function buildW166Core(options: W166CoreOptions = {}): W166CoreRig {
         frontPlate.visible = false;
         rearPlateBacking.visible = false;
         rearPlate.visible = false;
+      }
+
+      const prebakedSlots: Record<string, THREE.Material> = {
+        w166_mlBodyPaint: mlBodyPaint,
+        w166_chromeMat: chromeMat,
+        w166_pianoBlackMat: pianoBlackMat,
+        w166_matteTrimMat: matteTrimMat,
+        w166_rubberBlackMat: rubberBlackMat,
+        w166_glassMat: glassMat,
+        w166_interiorLeatherMat: interiorLeatherMat,
+        w166_headGlassMat: headGlassMat,
+        w166_headMat: headMat,
+        w166_drlMat: drlMat,
+        w166_tailOuterLensMat: tailOuterLensMat,
+        w166_tailHousingMat: tailHousingMat,
+        w166_brakeMat: brakeMat,
+        w166_reverseLensMat: reverseLensMat,
+        w166_amberLedMat: amberLedMat,
+      };
+
+      if (!isFallback && root.getObjectByName('w166-prebaked-marker')) {
+        const frontBridge = frontAssembly.getObjectByName('w166-front-bumper-bridge');
+        if (frontBridge) frontBridge.visible = false;
+        mergeSubtreeByMaterial(frontAssembly);
+        root.traverse((obj) => {
+          const mesh = obj as THREE.Mesh;
+          if (!mesh.isMesh) return;
+          const srcMat = mesh.material as THREE.Material | undefined;
+          const matKey = srcMat?.name ?? '';
+          const bound = prebakedSlots[matKey];
+          if (bound) mesh.material = bound;
+          const isBody = matKey === 'w166_mlBodyPaint';
+          const isGlass = matKey === 'w166_glassMat' || matKey === 'w166_headGlassMat' || matKey === 'w166_tailOuterLensMat';
+          mesh.castShadow = !isGlass;
+          mesh.receiveShadow = !isBody && !isGlass;
+          if (mesh.name.includes('_ro2_')) mesh.renderOrder = 2;
+        });
+        group.add(root);
+        resolve();
+        return;
       }
 
       const mirrorCaps: THREE.Box3[] = [];

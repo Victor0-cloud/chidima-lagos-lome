@@ -9,3 +9,4 @@ ml-w166-source-merc_tv.zip
 model/
 scene.gltf
 scene.bin
+.env*

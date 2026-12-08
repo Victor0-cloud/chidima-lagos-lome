@@ -1,0 +1,7 @@
+{
+  "functions": {
+    "api/portrait-convert.ts": {
+      "maxDuration": 60
+    }
+  }
+}

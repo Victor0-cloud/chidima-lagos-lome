@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="768" height="256" viewBox="0 0 768 256"><rect x="6" y="30" width="756" height="196" rx="98" fill="#14233b" fill-opacity="0.9" stroke="#fff8ec" stroke-width="8"/>
+<g transform="translate(120 92) scale(1.35)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M0 52 C-30 14 -12 -14 0 -2 C12 -14 30 14 0 52" stroke="#f472b6" stroke-width="12"/>
+  <path d="M-14 30 L-26 62 M14 30 L26 62" stroke="#f472b6" stroke-width="12"/>
+  <path d="M0 52 C-30 14 -12 -14 0 -2 C12 -14 30 14 0 52" stroke="#fde68a" stroke-width="3"/></g>
+<text x="404" y="138" text-anchor="middle" font-family="'Avenir Next','Segoe UI','Helvetica Neue',Arial,sans-serif" font-weight="900" font-size="66" fill="#fff8ec" textLength="380" lengthAdjust="spacingAndGlyphs">RIDE CHIDIMA</text>
+<text x="404" y="190" text-anchor="middle" font-family="'Avenir Next','Segoe UI','Helvetica Neue',Arial,sans-serif" font-weight="800" font-size="30" fill="#fde68a" letter-spacing="4">LAGOS → DAKAR</text>
+<g transform="translate(686 128) scale(0.95)" fill="none" stroke="#38bdf8" stroke-width="11" stroke-linecap="round">
+  <path d="M0 0 C-14 -22 -46 -22 -46 0 C-46 22 -14 22 0 0 C14 -22 46 -22 46 0 C46 22 14 22 0 0Z"/></g></svg>

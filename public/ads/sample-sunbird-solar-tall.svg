@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="1024" viewBox="0 0 512 1024"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fde047"/><stop offset="1" stop-color="#f97316"/></linearGradient></defs>
+<rect width="512" height="1024" fill="url(#s)"/><circle cx="256" cy="300" r="140" fill="#fff7d6"/>
+<path d="M176 340 q80 -100 160 0 q-80 46 -160 0z" fill="#0f766e"/>
+<text x="256" y="590" text-anchor="middle" font-family="'Avenir Next','Segoe UI','Helvetica Neue',Arial,sans-serif" font-weight="900" font-size="100" fill="#14233b">Sunbird</text>
+<text x="256" y="670" text-anchor="middle" font-family="'Avenir Next','Segoe UI','Helvetica Neue',Arial,sans-serif" font-weight="800" font-size="54" fill="#7c2d12">Solar Lanterns</text>
+<text x="256" y="760" text-anchor="middle" font-family="'Avenir Next','Segoe UI','Helvetica Neue',Arial,sans-serif" font-weight="700" font-size="34" fill="#14233b">Light all night.</text><g><rect x="36" y="952" width="440" height="44" rx="22" fill="#0b1220" fill-opacity="0.8" stroke="#fde68a" stroke-width="3"/><text x="256" y="982" text-anchor="middle" font-family="'Avenir Next','Segoe UI','Helvetica Neue',Arial,sans-serif" font-weight="800" font-size="20" fill="#fde68a" textLength="360" lengthAdjust="spacingAndGlyphs">SAMPLE AD · FICTIONAL BRAND</text></g></svg>

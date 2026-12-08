@@ -112,16 +112,16 @@ describe('Africa Games & Giving Festival — Monrovia Phase 1', () => {
     const labels = legs.map((l) => musicLabelForLeg(l));
     expect(new Set(urls).size).toBe(legs.length);
     expect(new Set(labels).size).toBe(legs.length);
-    expect(trackUrlForLeg('benin')).toContain('benin-cotonou-breeze.wav');
+    expect(trackUrlForLeg('benin')).toContain('benin-cotonou-breeze.ogg');
     expect(Object.values(COTE_BEACH_TRACKS).map((t) => t.url)).toEqual(
       expect.arrayContaining([
-        expect.stringContaining('cote-assoyam-breeze.wav'),
-        expect.stringContaining('cote-bassam-sunset.wav'),
-        expect.stringContaining('cote-abidjan-zouglou.wav'),
+        expect.stringContaining('cote-assoyam-breeze.ogg'),
+        expect.stringContaining('cote-bassam-sunset.ogg'),
+        expect.stringContaining('cote-abidjan-zouglou.ogg'),
       ]),
     );
-    expect(setBeachMusicTrack('breeze').url).toContain('cote-assoyam-breeze.wav');
-    expect(cycleCoteBeachTrack().url).toContain('cote-bassam-sunset.wav');
+    expect(setBeachMusicTrack('breeze').url).toContain('cote-assoyam-breeze.ogg');
+    expect(cycleCoteBeachTrack().url).toContain('cote-bassam-sunset.ogg');
 
     expect(resolveVoiceCast('Chidima')).toBe('chidima');
     expect(resolveVoiceCast('Uju')).toBe('uju');

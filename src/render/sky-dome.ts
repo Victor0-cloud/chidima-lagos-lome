@@ -1,9 +1,17 @@
 import * as THREE from 'three';
 import type { SkySample } from './sky';
 
+/** Weather inputs for the sky dome (all 0..1). Omitted = clear sky, exactly as before. */
+export interface SkyWeather {
+  cloud: number;
+  storm: number;
+  dust: number;
+  flash: number;
+}
+
 export interface SkyRig {
   group: THREE.Group;
-  update: (sky: SkySample, x: number, y: number, z: number, time: number, dt: number) => void;
+  update: (sky: SkySample, x: number, y: number, z: number, time: number, dt: number, weather?: SkyWeather) => void;
 }
 
 interface CloudPuff {
@@ -38,6 +46,10 @@ const SKY_FRAG = /* glsl */ `
   uniform vec3 uSunDir;
   uniform float uNight;
   uniform float uTime;
+  uniform float uCloud;
+  uniform float uStorm;
+  uniform float uDust;
+  uniform float uFlash;
 
   float hash(vec2 p) {
     return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
@@ -89,7 +101,7 @@ const SKY_FRAG = /* glsl */ `
     float sunAmt = max(dot(dir, sDir), 0.0);
     float mie = pow(sunAmt, 7.0) * 0.34 + pow(sunAmt, 48.0) * 0.48;
     float disc = smoothstep(0.9986, 0.9995, sunAmt);
-    float dayVis = clamp(1.0 - uNight * 1.1, 0.0, 1.0);
+    float dayVis = clamp(1.0 - uNight * 1.1, 0.0, 1.0) * (1.0 - uCloud * 0.85) * (1.0 - uDust * 0.55);
     skyCol += uSunColor * (mie * dayVis + disc * 1.6 * dayVis);
 
     // Procedural drifting tropical cumulus & trade-wind cloud deck above horizon
@@ -99,7 +111,7 @@ const SKY_FRAG = /* glsl */ `
       float baseShape = fbm(skyUv * 0.85 + wind);
       float detail = fbm(skyUv * 2.35 + wind * 1.65 - vec2(baseShape * 0.45));
       float billow = baseShape * 0.68 + detail * 0.32;
-      float density = smoothstep(0.47, 0.78, billow);
+      float density = smoothstep(0.47 - uCloud * 0.42, 0.78 - uCloud * 0.3, billow);
       // Fade clouds gently toward the lowest horizon haze
       float horizonFade = smoothstep(0.02, 0.19, up);
       density *= horizonFade;
@@ -113,14 +125,21 @@ const SKY_FRAG = /* glsl */ `
       cloudBright = mix(cloudBright, vec3(0.16, 0.21, 0.34), smoothstep(0.55, 0.95, uNight));
       cloudShadow = mix(cloudShadow, vec3(0.07, 0.10, 0.19), smoothstep(0.50, 0.95, uNight));
 
+      // Rain & thunderstorm decks: heavy slate-grey undersides
+      cloudBright = mix(cloudBright, vec3(0.62, 0.66, 0.72) * (1.0 - uNight * 0.7), uStorm);
+      cloudShadow = mix(cloudShadow, vec3(0.26, 0.29, 0.35) * (1.0 - uNight * 0.6), uStorm);
       vec3 cloudCol = mix(cloudShadow, cloudBright, topLight);
       // Silver lining near sun
       cloudCol += uSunColor * pow(sunAmt, 10.0) * 0.32 * dayVis * (1.0 - density * 0.45);
-      skyCol = mix(skyCol, cloudCol, density * 0.88);
+      skyCol = mix(skyCol, cloudCol, density * mix(0.88, 0.97, uCloud));
     }
+    // Harmattan: dusty veil washes the whole dome toward the horizon colour
+    skyCol = mix(skyCol, uHorizon, uDust * 0.55 * smoothstep(-0.1, 0.9, 1.0 - up));
+    // Lightning illuminates the cloud deck
+    skyCol += vec3(0.85, 0.9, 1.0) * uFlash * (0.55 + 0.45 * up);
 
     // Subtle night stars
-    if (uNight > 0.55 && up > 0.08) {
+    if (uNight > 0.55 && up > 0.08 && uCloud < 0.85) {
       vec2 starGrid = floor(dir.xz / (up + 0.35) * 190.0);
       float starVal = hash(starGrid);
       if (starVal > 0.9965) {
@@ -148,6 +167,10 @@ export function createSkyEnvironment(renderer: THREE.WebGLRenderer): THREE.Textu
       uSunDir: { value: new THREE.Vector3(0.45, 0.76, 0.46).normalize() },
       uNight: { value: 0.02 },
       uTime: { value: 4.0 },
+      uCloud: { value: 0 },
+      uStorm: { value: 0 },
+      uDust: { value: 0 },
+      uFlash: { value: 0 },
     },
     vertexShader: SKY_VERT,
     fragmentShader: SKY_FRAG,
@@ -180,6 +203,10 @@ export function createSkyRig(): SkyRig {
     uSunDir: { value: new THREE.Vector3(0.42, 0.75, 0.5).normalize() },
     uNight: { value: 0.04 },
     uTime: { value: 0 },
+    uCloud: { value: 0 },
+    uStorm: { value: 0 },
+    uDust: { value: 0 },
+    uFlash: { value: 0 },
   };
 
   const domeMat = new THREE.ShaderMaterial({
@@ -237,10 +264,20 @@ export function createSkyRig(): SkyRig {
   const sunTint = new THREE.Color();
   const nightTint = new THREE.Color(0x283655);
   const white = new THREE.Color(0xffffff);
+  const stormTint = new THREE.Color(0x5b6573);
+  const dustTint = new THREE.Color(0xe2c79d);
 
   return {
     group,
-    update: (sky, x, y, z, time, dt) => {
+    update: (sky, x, y, z, time, dt, weather) => {
+      const wCloud = weather?.cloud ?? 0;
+      const wStorm = weather?.storm ?? 0;
+      const wDust = weather?.dust ?? 0;
+      const wFlash = weather?.flash ?? 0;
+      uniforms.uCloud.value = wCloud;
+      uniforms.uStorm.value = wStorm;
+      uniforms.uDust.value = wDust;
+      uniforms.uFlash.value = wFlash;
       group.position.set(x, y, z);
       uniforms.uZenith.value.setHex(sky.zenith);
       uniforms.uMid.value.setHex(sky.sky);
@@ -254,7 +291,10 @@ export function createSkyRig(): SkyRig {
       if (sky.night > 0.35) {
         sunTint.lerp(nightTint, Math.min(1, (sky.night - 0.35) / 0.6));
       }
-      const alpha = sky.night > 0.7 ? 0.38 : 0.84;
+      if (wStorm > 0) sunTint.lerp(stormTint, wStorm * 0.8);
+      if (wDust > 0) sunTint.lerp(dustTint, wDust * 0.6);
+      if (wFlash > 0) sunTint.lerp(white, wFlash);
+      const alpha = Math.min(0.95, (sky.night > 0.7 ? 0.38 : 0.84) + wCloud * 0.1) * (1 - wDust * 0.55);
 
       for (let i = 0; i < puffs.length; i++) {
         const p = puffs[i];

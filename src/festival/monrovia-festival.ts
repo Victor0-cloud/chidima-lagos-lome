@@ -3,6 +3,7 @@ import type { CountryId } from '../core/types';
 
 export type RpsMove = 'rock' | 'paper' | 'scissors';
 export type RpsMode = 'vs-companion' | 'team-vs-community';
+export type RpsFormat = 'single' | 'bo3' | 'bo5' | 'auto';
 export type IceParticipant = 'chidima' | 'uju' | 'fan';
 export type IceBucketKind = 'lagoon' | 'jumbo' | 'surf';
 
@@ -145,15 +146,20 @@ export interface IceBucketState {
 
 export interface RpsMatchState {
   mode: RpsMode;
+  format?: RpsFormat;
+  targetWins?: number | null;
   activeFighter: CharacterId;
   opponentName: string;
   round: number;
+  draws?: number;
   playerScore: number;
   opponentScore: number;
   lastPlayerMove: RpsMove | null;
   lastOpponentMove: RpsMove | null;
+  lastOutcome?: 'win' | 'lose' | 'draw' | null;
   lastReaction: string;
   winner: 'player' | 'opponent' | null;
+  rewardGranted?: boolean;
 }
 
 export interface FestivalProgress {
@@ -253,10 +259,18 @@ export function resolveIceBucketPour(
   };
 }
 
+export function targetWinsForFormat(format: RpsFormat): number | null {
+  if (format === 'single') return 1;
+  if (format === 'bo3') return 2;
+  if (format === 'bo5') return 3;
+  return null;
+}
+
 export function startRpsMatch(
   mode: RpsMode,
   activeFighter: CharacterId,
   opponentName?: string,
+  format: RpsFormat = 'bo3',
 ): RpsMatchState {
   const defaultOpp =
     mode === 'vs-companion'
@@ -264,24 +278,57 @@ export function startRpsMatch(
         ? 'Uju'
         : 'Chidima Anudu'
       : opponentName || 'Monrovia Champion (Korpo)';
+  const formatDesc =
+    format === 'single'
+      ? 'Single Round duel!'
+      : format === 'bo5'
+        ? 'Best of 5—first to 3 wins!'
+        : format === 'auto'
+          ? 'Auto Play—continuous hands until you tap Stop!'
+          : 'Best of 3—first to 2 wins!';
   return {
     mode,
+    format,
+    targetWins: targetWinsForFormat(format),
     activeFighter,
     opponentName: defaultOpp,
     round: 1,
+    draws: 0,
     playerScore: 0,
     opponentScore: 0,
     lastPlayerMove: null,
     lastOpponentMove: null,
+    lastOutcome: null,
     lastReaction:
       mode === 'vs-companion'
-        ? 'Chidima and Uju step out beside the RV Camp awning—first to 2 wins!'
-        : 'Crowds gather around the orange SUV in Monrovia—Best of 3 starts now!',
+        ? `Chidima and Uju step out beside the RV Camp awning—${formatDesc}`
+        : `Crowds gather around the orange SUV in Monrovia—${formatDesc}`,
     winner: null,
+    rewardGranted: false,
   };
 }
 
 const MOVES: RpsMove[] = ['rock', 'paper', 'scissors'];
+
+/**
+ * Generates an unbiased, independent Rock/Paper/Scissors gesture.
+ * Uses crypto.getRandomValues when available (and no custom rng is provided).
+ */
+export function generateFairRpsMove(rng?: () => number): RpsMove {
+  if (!rng && typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const buf = new Uint32Array(1);
+    const limit = Math.floor(0xffffffff / 3) * 3;
+    let val = 0xffffffff;
+    do {
+      crypto.getRandomValues(buf);
+      val = buf[0];
+    } while (val >= limit);
+    return MOVES[val % 3];
+  }
+  const r = (rng ?? Math.random)();
+  const idx = Math.min(2, Math.max(0, Math.floor(r * 3)));
+  return MOVES[idx];
+}
 
 export function rpsBeats(a: RpsMove, b: RpsMove): 1 | -1 | 0 {
   if (a === b) return 0;
@@ -310,16 +357,46 @@ export function playRpsRound(
       ? Math.abs(Math.floor(deterministicSeed)) % 3
       : Math.floor(Math.random() * 3);
   const oppMove = MOVES[idx];
+  return resolveRpsMoves(match, playerMove, oppMove);
+}
+
+/**
+ * Automated 2-hand round: generates Left and Right hand gestures independently
+ * and reveals both simultaneously.
+ */
+export function playAutoRpsRound(
+  match: RpsMatchState,
+  leftRng?: () => number,
+  rightRng?: () => number,
+): RpsMatchState {
+  if (match.winner) return match;
+  const leftMove = generateFairRpsMove(leftRng);
+  const rightMove = generateFairRpsMove(rightRng);
+  return resolveRpsMoves(match, leftMove, rightMove);
+}
+
+export function resolveRpsMoves(
+  match: RpsMatchState,
+  playerMove: RpsMove,
+  oppMove: RpsMove,
+): RpsMatchState {
+  if (match.winner) return match;
   const res = rpsBeats(playerMove, oppMove);
+  const format = match.format ?? 'bo3';
+  const targetWins = match.targetWins !== undefined ? match.targetWins : targetWinsForFormat(format);
 
   const playerScore = match.playerScore + (res === 1 ? 1 : 0);
   const opponentScore = match.opponentScore + (res === -1 ? 1 : 0);
+  const draws = (match.draws ?? 0) + (res === 0 ? 1 : 0);
   const fighterName = match.activeFighter === 'uju' ? 'Uju' : 'Chidima';
   const partnerName = match.activeFighter === 'uju' ? 'Chidima' : 'Uju';
+  const lastOutcome: 'win' | 'lose' | 'draw' = res === 1 ? 'win' : res === -1 ? 'lose' : 'draw';
 
   let winner: 'player' | 'opponent' | null = null;
-  if (playerScore >= 2) winner = 'player';
-  else if (opponentScore >= 2) winner = 'opponent';
+  if (targetWins !== null) {
+    if (playerScore >= targetWins) winner = 'player';
+    else if (opponentScore >= targetWins) winner = 'opponent';
+  }
 
   let reaction = '';
   if (winner === 'player') {
@@ -327,20 +404,22 @@ export function playRpsRound(
   } else if (winner === 'opponent') {
     reaction = `${match.opponentName} takes it ${opponentScore}–${playerScore}! ${fighterName} laughs, shakes hands, and demands a rematch!`;
   } else if (res === 1) {
-    reaction = `${moveEmoji(playerMove)} beats ${moveEmoji(oppMove)}! ${fighterName} pumps a fist—${partnerName} cheers from the RV hood!`;
+    reaction = `${moveEmoji(playerMove)} beats ${moveEmoji(oppMove)}! ${fighterName} takes the round!`;
   } else if (res === -1) {
-    reaction = `${moveEmoji(oppMove)} beats ${moveEmoji(playerMove)}! ${match.opponentName} laughs playfully—${partnerName} yells "read the hand!"`;
+    reaction = `${moveEmoji(oppMove)} beats ${moveEmoji(playerMove)}! ${match.opponentName} takes the round!`;
   } else {
-    reaction = `Both threw ${moveEmoji(playerMove)}! Playful tie—run that round back!`;
+    reaction = `Both threw ${moveEmoji(playerMove)}! DRAW — hands are tied!`;
   }
 
   return {
     ...match,
-    round: res === 0 ? match.round : match.round + 1,
+    round: match.round + 1,
+    draws,
     playerScore,
     opponentScore,
     lastPlayerMove: playerMove,
     lastOpponentMove: oppMove,
+    lastOutcome,
     lastReaction: reaction,
     winner,
   };

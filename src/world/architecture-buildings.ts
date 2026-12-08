@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { facadeTexture, wallColor } from '../render/facades';
+import { facadeAtlasEntry, remapGeometryUvsToTile, wallColor, type FacadeAtlasTile } from '../render/facades';
 import { ROAD_HALF } from './roads';
 import { routePose } from './route';
 
@@ -42,14 +42,18 @@ function addTower(
   w: number,
   h: number,
   d: number,
-  mat: THREE.Material,
+  matOrTile: THREE.Material | FacadeAtlasTile,
   trimMat: THREE.Material,
   withCrown = true,
 ): void {
   const pose = routePose(z, lat, 0);
   const g = new THREE.Group();
 
-  const main = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  const isTile = !(matOrTile as THREE.Material).isMaterial;
+  const boxGeo = new THREE.BoxGeometry(w, h, d);
+  const mat = isTile ? (matOrTile as FacadeAtlasTile).mat : (matOrTile as THREE.Material);
+  if (isTile) remapGeometryUvsToTile(boxGeo, matOrTile as FacadeAtlasTile);
+  const main = new THREE.Mesh(boxGeo, mat);
   main.position.y = h / 2;
   main.castShadow = true;
   main.receiveShadow = true;
@@ -107,7 +111,7 @@ export function buildCitySkylineCluster(scene: THREE.Scene): void {
       ? i % 2 === 0
         ? glassNavy
         : glassTeal
-      : new THREE.MeshStandardMaterial({ map: facadeTexture(wallColor(i + 2), t.shop), roughness: 0.5 });
+      : facadeAtlasEntry(wallColor(i + 2), t.shop);
     addTower(scene, t.z, t.side * (ROAD_HALF + 25.5), t.w, t.h, t.d, mat, t.glass ? concreteTrim : terracottaTrim, true);
   }
 
@@ -137,10 +141,7 @@ export function buildCitySkylineCluster(scene: THREE.Scene): void {
           ? idx % 4 === 0
             ? glassNavy
             : glassTeal
-          : new THREE.MeshStandardMaterial({
-              map: facadeTexture(wallColor(idx), `${dist.shopPrefix} PLAZA`),
-              roughness: 0.52,
-            });
+          : facadeAtlasEntry(wallColor(idx), `${dist.shopPrefix} PLAZA`);
         addTower(
           scene,
           z,
