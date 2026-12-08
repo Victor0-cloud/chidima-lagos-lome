@@ -2791,50 +2791,76 @@ export function startGame(root: HTMLElement): void {
     });
   }
 
+  let activeRpsArena: import('./rps/auto-rps-arena').AutoRpsArena | null = null;
+
+  function grantRpsCompletionRewards(completed: RpsMatchState): void {
+    festival.leaderboard.matchesPlayed += 1;
+    if (completed.winner === 'player') {
+      if (completed.activeFighter === 'uju') festival.leaderboard.ujuWins += 1;
+      else festival.leaderboard.chidimaWins += 1;
+      unlockFestivalAch('festival-champion');
+      grantBonus(FESTIVAL_POINTS.rockPaperScissors, 35, '🏆 RPS Match Victory');
+    } else {
+      festival.leaderboard.communityWins += 1;
+      grantBonus(40, 10, '🤝 Friendly RPS Sportsmanship');
+    }
+    unlockFestivalAch('first-community-challenge');
+    addTravelMemory(festival, {
+      id: `mem-rps-${festival.leaderboard.matchesPlayed}`,
+      countryId: 'liberia',
+      location: 'Monrovia Beach RV Camp',
+      eventName: 'Rock, Paper, Scissors Challenge',
+      characters: `${profileOf(completed.activeFighter).name} vs ${completed.opponentName}`,
+      photoDataUrl: monroviaSnapUrl || undefined,
+      achievement: completed.winner === 'player' ? 'Festival Champion' : 'First Community Challenge',
+      day: state.day,
+      caption: completed.lastReaction,
+    });
+    persist();
+  }
+
   function renderRpsView(): void {
     if (!rpsMatch) return;
-    const fighterName = profileOf(rpsMatch.activeFighter).fullName;
-    const movesRow =
-      rpsMatch.lastPlayerMove && rpsMatch.lastOpponentMove
-        ? `<div style="font-weight:900;margin:4px 0">${fighterName}: ${moveEmoji(rpsMatch.lastPlayerMove)} &nbsp;vs&nbsp; ${rpsMatch.opponentName}: ${moveEmoji(rpsMatch.lastOpponentMove)}</div>`
-        : '';
-    const scoreLine = `<b>Round ${rpsMatch.round} (Best of 3)</b> · ${fighterName} <b>${rpsMatch.playerScore}</b> — <b>${rpsMatch.opponentScore}</b> ${rpsMatch.opponentName}`;
-
-    const choices: CardModel['choices'] = rpsMatch.winner
-      ? [
-          { id: 'rps-replay', label: '🔁 Play Another Match (Best of 3)', tone: 'go' },
-          { id: 'rps-swap-fighter', label: `🔄 Switch Character (${rpsMatch.activeFighter === 'chidima' ? 'Uju' : 'Chidima'})`, tone: 'alt' },
-          { id: 'fest-photo', label: '📸 Take Match Photo with Fans (+100 ✨)', tone: 'alt' },
-          { id: 'rps-hub', label: '⛺ Back to Monrovia RV Camp', tone: 'alt' },
-        ]
-      : [
-          { id: 'rps-rock', label: '✊ Rock', hint: 'Crushes Scissors', tone: 'go' },
-          { id: 'rps-paper', label: '✋ Paper', hint: 'Covers Rock', tone: 'go' },
-          { id: 'rps-scissors', label: '✌️ Scissors', hint: 'Cuts Paper', tone: 'go' },
-          { id: 'rps-swap-fighter', label: `🔄 Switch to ${rpsMatch.activeFighter === 'chidima' ? 'Uju' : 'Chidima'}`, tone: 'alt' },
-          { id: 'rps-hub', label: '⛺ Back to RV Camp Hub', tone: 'alt' },
-        ];
-
-    showScenarioCard({
-      kicker: rpsMatch.mode === 'vs-companion' ? '2-Character Companion Challenge' : 'Community Challenge · Monrovia',
-      title: '✊✋✌️ Rock, Paper, Scissors',
-      speaker: rpsMatch.winner === 'player' ? `${fighterName} celebrates!` : rpsMatch.opponentName,
-      clock: `✨ ${festival.awarenessPoints} pts`,
-      cash: `Match ${rpsMatch.playerScore}-${rpsMatch.opponentScore}`,
-      sceneVisual: {
-        theme: 'rv-camp',
-        landmark: 'Monrovia RV Camp Arena',
-        characterName: fighterName,
-        characterRole: `vs ${rpsMatch.opponentName}`,
-        shirtHex: rpsMatch.activeFighter === 'uju' ? '#2563eb' : '#16a34a',
-        hatHex: '#facc15',
-      },
-      body: `${scoreLine}<br/>${movesRow}<p style="margin:4px 0 0">${rpsMatch.lastReaction}</p>`,
-      choices,
+    if (activeRpsArena) return;
+    const currentMatch = rpsMatch;
+    void import('./rps/auto-rps-arena').then(({ AutoRpsArena }) => {
+      if (!rpsMatch || activeRpsArena) return;
+      activeRpsArena = new AutoRpsArena({
+        initialMatch: currentMatch,
+        fighterLabel: profileOf(currentMatch.activeFighter).fullName,
+        onMatchUpdate: (next) => {
+          rpsMatch = next;
+        },
+        onMatchComplete: (completed) => {
+          grantRpsCompletionRewards(completed);
+        },
+        onSwapFighter: (nextDriver) => {
+          state.crew = {
+            ...state.crew,
+            driverId: nextDriver,
+            chidima: { ...state.crew.chidima, seat: nextDriver === 'chidima' ? 'driver' : 'passenger' },
+            uju: { ...state.crew.uju, seat: nextDriver === 'uju' ? 'driver' : 'passenger' },
+          };
+          chidima.setDriver(nextDriver);
+          rpsMatch = startRpsMatch(currentMatch.mode, nextDriver, undefined, rpsMatch?.format ?? 'bo3');
+          return rpsMatch;
+        },
+        onTakePhoto: () => {
+          activeRpsArena = null;
+          pick('fest-photo');
+        },
+        onClose: () => {
+          activeRpsArena = null;
+          rpsMatch = null;
+          renderMonroviaHub();
+        },
+      });
     });
   }
 
   function finishFestivalAndExit(): void {
+    activeRpsArena?.close();
+    activeRpsArena = null;
     rpsMatch = null;
     iceState = null;
     activeTrigger = null;
