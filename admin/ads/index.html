@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Ad bookings · Ride Chidima admin</title>
+<link rel="stylesheet" href="/fundraising-pages.css" />
+<style>
+  .admin-bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+  .admin-form { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; margin-top: 10px; }
+  .admin-form label { display: grid; gap: 4px; font-weight: 700; }
+  .admin-form input, .admin-form select, td input { font: inherit; padding: 8px 10px; border: 2px solid #14233b33; border-radius: 10px; }
+  td input[type="number"] { width: 7em; }
+  button { cursor: pointer; border: 0; font: inherit; }
+  button[disabled] { opacity: 0.5; cursor: default; }
+  .row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  .row-actions button { padding: 6px 10px; border-radius: 999px; font-weight: 700; background: #e5e7eb; }
+  .row-actions .ok { background: #bbf7d0; } .row-actions .no { background: #fecdd3; } .row-actions .paid { background: #fde68a; }
+  .thumb { width: 96px; height: 48px; object-fit: contain; background: #0f172a; border-radius: 6px; }
+  .status-pending { color: #b45309; } .status-approved { color: #15803d; } .status-rejected { color: #be123c; } .status-paid { color: #1d4ed8; }
+  .live { font-size: 12px; font-weight: 800; background: #dcfce7; color: #15803d; padding: 2px 8px; border-radius: 999px; }
+  .tablewrap { overflow-x: auto; }
+</style>
+<script type="module" src="/src/booking/admin.ts"></script>
+</head>
+<body>
+<div class="wrap">
+  <header class="top"><a class="brand" href="/"><span class="badge">RC</span><span><b>Ride Chidima</b><small>Ad bookings admin</small></span></a></header>
+
+  <section class="slab" id="signin" hidden>
+    <h1>Admin sign-in</h1>
+    <p class="muted">Only the bookings admin account can see requests.</p>
+    <form id="signin-form" class="admin-form">
+      <label>Email<input name="email" type="email" required autocomplete="username" value="wordsay37@gmail.com" /></label>
+      <label>Password <small>(or leave empty for an email link)</small><input name="password" type="password" autocomplete="current-password" /></label>
+      <button class="pill go" type="submit">Sign in</button>
+    </form>
+  </section>
+
+  <section class="slab" id="panel" hidden>
+    <div class="admin-bar">
+      <h1 style="margin:0">Ad bookings</h1>
+      <div class="cta" style="margin:0">
+        <select id="filter" aria-label="Filter by status">
+          <option value="">All</option><option value="pending" selected>Pending</option><option value="approved">Approved</option>
+          <option value="paid">Paid</option><option value="rejected">Rejected</option>
+        </select>
+        <button class="pill" id="refresh" type="button">Refresh</button>
+        <button class="pill" id="signout" type="button">Sign out</button>
+      </div>
+    </div>
+    <p class="muted" id="who"></p>
+    <p class="muted">An ad shows in the game only when it is <b>approved</b> (or marked paid) <b>and</b> paid, and today is between its start and end dates.</p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Received</th><th>Advertiser</th><th>Slot · city</th><th>Dates</th><th>Image</th><th>Price ($)</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody id="rows"><tr><td colspan="8">Loading…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <div id="msg" class="notice" role="status" aria-live="polite" hidden style="margin-top:12px"></div>
+</div>
+</body>
+</html>

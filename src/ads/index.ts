@@ -1,11 +1,34 @@
 import { FALLBACK_MANIFEST, adsFor, imageFor, parseManifest, type AdManifest } from './manifest';
+import { bookingConfig, fetchLiveAds } from '../booking/config';
+import { mergeLiveAds } from '../booking/feed';
 
 export * from './manifest';
 export { buildAdWorld, planBoards, planBanners, type AdWorld, type BoardSpot, type BannerSpot } from './led-billboards';
 export { ImpressionTracker, type ImpressionBatch, type ImpressionReporter } from './impressions';
 
-/** Fetch public/ads/ads.json. Falls back to the built-in house ads on any error. */
+/**
+ * Fetch public/ads/ads.json, then merge approved + paid bookings from Supabase (`live_ads`). ads.json house ads stay as
+ * the fallback: if the Supabase env vars are missing or the request fails, the game shows exactly what it did before.
+ */
 export async function loadManifest(baseUrl: string): Promise<AdManifest> {
+  const [base, rows] = await Promise.all([loadStaticManifest(baseUrl), loadLiveBookings()]);
+  return rows ? mergeLiveAds(base, rows) : base;
+}
+
+/** Approved + paid bookings, or null when bookings are not configured or unreachable. Never throws. */
+async function loadLiveBookings(): Promise<unknown | null> {
+  const cfg = bookingConfig();
+  if (!cfg) return null;
+  try {
+    return await fetchLiveAds(cfg);
+  } catch (err) {
+    if (import.meta.env.DEV) console.warn('[ads] live bookings unavailable, using ads.json only', err);
+    return null;
+  }
+}
+
+/** Fetch public/ads/ads.json. Falls back to the built-in house ads on any error. */
+async function loadStaticManifest(baseUrl: string): Promise<AdManifest> {
   try {
     const res = await fetch(`${baseUrl}ads/ads.json`, { cache: 'no-cache' });
     if (!res.ok) throw new Error(String(res.status));
@@ -31,6 +54,7 @@ export function decalArt(manifest: AdManifest, baseUrl: string, onUpdate: () => 
   const ad = adsFor(manifest, 'ml350-decal', 'lagos', now, 1)[0];
   if (ad) {
     const img = new Image();
+    // TODO(video): support video ads later
     const src = imageFor(ad, 'ml350-decal');
     if (/^https:/.test(src)) img.crossOrigin = 'anonymous';
     img.onload = () => {

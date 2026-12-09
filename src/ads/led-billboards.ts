@@ -201,6 +201,7 @@ export class AdAtlas {
 
   /** Cell index for an image path, loading it on first use. Returns 0 (placeholder) when the atlas is full. */
   cell(image: string, label: string): number {
+    // TODO(video): support video ads later
     const hit = this.cells.get(image);
     if (hit !== undefined) return hit;
     if (this.cells.size >= this.capacity) return 0;

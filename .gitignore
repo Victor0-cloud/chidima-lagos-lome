@@ -10,3 +10,4 @@ model/
 scene.gltf
 scene.bin
 .env*
+!.env.example

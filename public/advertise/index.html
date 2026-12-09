@@ -9,6 +9,20 @@
 <link rel="canonical" href="https://ridechidima.fun/advertise" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect fill='%23ff4d12' width='32' height='32' rx='6'/%3E%3Cpath d='M6 20h20l-2 4H8zM8 20l2-6h12l2 6' fill='none' stroke='%2314233b' stroke-width='2'/%3E%3C/svg%3E" />
 <link rel="stylesheet" href="/fundraising-pages.css" />
+<style>
+  .booking-form { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 12px; }
+  .booking-form label { display: grid; gap: 4px; font-weight: 700; font-size: 14.5px; }
+  .booking-form label.full { grid-column: 1 / -1; }
+  .booking-form input, .booking-form select, .booking-form textarea { font: inherit; padding: 10px 12px; border: 2px solid #14233b33; border-radius: 12px; background: #fff; }
+  .booking-form small { font-weight: 400; opacity: 0.75; }
+  .booking-form .actions { grid-column: 1 / -1; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .booking-form button { cursor: pointer; border: 0; font: inherit; }
+  .booking-form button[disabled] { opacity: 0.6; cursor: wait; }
+  .booking-status { grid-column: 1 / -1; }
+  .notice.green { border-color: #15803d; background: #dcfce7; }
+  @media (max-width: 640px) { .booking-form { grid-template-columns: 1fr; } }
+</style>
+<script type="module" src="/assets/advertise-form.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -23,11 +37,11 @@
       <h1>Put your brand on the road from Lagos to Dakar.</h1>
       <p class="lead">Ride Chidima is a free 3D road trip through eleven West African countries. Your ad can glow on LED billboards in twelve cities, hang on building fronts, or ride along on the ML350 itself. No logo? We design it for you.</p>
       <div class="cta">
-        <a class="pill go" href="mailto:Dtechx944@gmail.com?subject=Ride%20Chidima%20ad%20booking">Reserve a slot</a>
-        <a class="pill amber" href="mailto:Dtechx944@gmail.com?subject=Ride%20Chidima%20ad%20design">Ask us to design it</a>
+        <a class="pill go" href="#book">Reserve a slot</a>
+        <a class="pill amber" href="mailto:wordsay37@gmail.com?subject=Ride%20Chidima%20ad%20design">Ask us to design it</a>
         <a class="pill" href="/">Play the game</a>
       </div>
-      <p class="muted" style="margin-top:12px">Bookings open soon. Prices below are examples in US dollars; nothing is charged on this page.</p>
+      <p class="muted" style="margin-top:12px">Send a booking request below. Prices are examples in US dollars; nothing is charged on this page. We confirm the price and send an invoice by email.</p>
     </div>
     <figure class="shot" style="margin:0">
       <img src="/advertise/img/led-accra-day.jpg" alt="An LED billboard beside the highway in Accra in Ride Chidima, showing a rotating ad" width="1280" height="720" />
@@ -106,12 +120,47 @@
       </ul>
       <h3 style="margin-top:16px">How it works</h3>
       <ol class="steps" style="grid-template-columns:repeat(2,minmax(0,1fr));padding:0;margin:8px 0 0">
-        <li>Email us the slot and cities you want.</li>
+        <li>Send the booking form with your slot, city and dates.</li>
         <li>Send your artwork, or let us design it.</li>
         <li>We review it and send a preview from the game.</li>
         <li>It goes live; you get a monthly view report.</li>
       </ol>
     </div>
+  </section>
+
+  <section class="slab" id="book">
+    <p class="kicker">Book an ad slot</p>
+    <h2>Send a booking request</h2>
+    <p class="muted" style="margin-top:-6px">Every request is reviewed by a person. We'll email you the final price and an invoice; your ad goes live once it's approved and paid. Questions? <a href="mailto:wordsay37@gmail.com?subject=Ride%20Chidima%20ad%20booking">wordsay37@gmail.com</a></p>
+    <form id="booking-form" class="booking-form" novalidate>
+      <label>Your name or business<input name="advertiser_name" required minlength="2" maxlength="80" autocomplete="organization" /></label>
+      <label>Email<input name="email" type="email" required maxlength="254" autocomplete="email" /></label>
+      <label>Phone / WhatsApp <small>(optional)</small><input name="phone" type="tel" maxlength="32" autocomplete="tel" /></label>
+      <label>Ad type
+        <select name="ad_type" required>
+          <option value="">Choose…</option>
+          <option value="billboard">LED billboard (2:1)</option>
+          <option value="building_banner">Building banner (1:2)</option>
+          <option value="car_decal">ML350 car decal (3:1)</option>
+        </select>
+      </label>
+      <label>Start date<input name="start_date" type="date" required /></label>
+      <label>End date<input name="end_date" type="date" required /></label>
+      <label>City
+        <select name="city" required>
+          <option value="all">Whole route (all twelve cities)</option>
+          <option value="lagos">Lagos</option><option value="seme">Badagry &amp; Seme</option><option value="cotonou">Cotonou</option>
+          <option value="lome">Lomé</option><option value="ouagadougou">Ouagadougou</option><option value="accra">Accra</option>
+          <option value="abidjan">Abidjan</option><option value="monrovia">Monrovia</option><option value="conakry">Kindia (Conakry road)</option>
+          <option value="bamako">Bamako</option><option value="banjul">Serrekunda &amp; Banjul</option><option value="dakar">Dakar</option>
+        </select>
+      </label>
+      <label>Image link <small>(https://, sizes in Artwork specs below)</small><input name="image_url" type="url" required maxlength="300" placeholder="https://…/my-ad.png" /></label>
+      <label class="full">Website or social link <small>(optional)</small><input name="link_url" type="url" maxlength="300" placeholder="https://…" /></label>
+      <label class="full">Anything else? <small>(optional, e.g. "please design my ad")</small><textarea name="notes" rows="3" maxlength="1000"></textarea></label>
+      <div class="actions"><button class="pill go" type="submit">Send booking request</button><span class="muted">Nothing is charged here.</span></div>
+      <div id="booking-status" class="notice booking-status" role="status" aria-live="polite" hidden></div>
+    </form>
   </section>
 
   <section>
@@ -142,14 +191,14 @@
 
   <section class="slab" style="text-align:center">
     <h2>Ready to ride with us?</h2>
-    <p class="lead">Email <a href="mailto:Dtechx944@gmail.com?subject=Ride%20Chidima%20advertising">Dtechx944@gmail.com</a> with your slot, cities and dates, or ask us to design your ad.</p>
-    <div class="cta" style="justify-content:center"><a class="pill go" href="mailto:Dtechx944@gmail.com?subject=Ride%20Chidima%20ad%20booking">Reserve a slot</a><a class="pill" href="/impact">How giving works</a></div>
+    <p class="lead">Use the <a href="#book">booking form</a>, or email <a href="mailto:wordsay37@gmail.com?subject=Ride%20Chidima%20advertising">wordsay37@gmail.com</a> with your slot, cities and dates, or ask us to design your ad.</p>
+    <div class="cta" style="justify-content:center"><a class="pill go" href="#book">Reserve a slot</a><a class="pill" href="/impact">How giving works</a></div>
   </section>
 </div>
 <div class="road" aria-hidden="true"></div>
 <footer class="site">
   <div class="wrap">
-    <span>© 2026 Ride Chidima · <a href="mailto:Dtechx944@gmail.com">Dtechx944@gmail.com</a></span>
+    <span>© 2026 Ride Chidima · <a href="mailto:wordsay37@gmail.com">wordsay37@gmail.com</a></span>
     <nav aria-label="Legal"><a href="/">Play</a><a href="/advertise">Advertise</a><a href="/impact">Impact</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/refund">Refunds</a><a href="/contact">Contact</a></nav>
   </div>
 </footer>
