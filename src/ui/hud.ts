@@ -1133,9 +1133,10 @@ export function mountHud(root: HTMLElement): Hud {
 
       <section class="title-card slab" id="title">
         <p class="kicker">West Africa · Lagos to Dakar</p>
-        <h1>Chidima</h1>
+        <h1>Ride Chidima</h1>
         <p class="lede" style="font-size:11px;opacity:.78;margin-top:-2px">Working title · Shortlist: Wahala Road · 54 Borders · Red Earth Road</p>
         <p class="lede">Chidima Anudu drives fast; Uju drives steady and saves fuel. Cross eleven West African countries from Lagos to Dakar—borders, fuel pumps, and fan stops along the road.</p>
+        <p class="lede title-links"><a href="/guide">How to play</a> · <a href="/route">Route stops</a> · <a href="/faq">FAQ</a></p>
         <div class="modes" id="modes">
           <button type="button" class="mode on" data-title-preset="original">🚌 Trotro Pad<small>One-Thumb</small></button>
           <button type="button" class="mode" data-title-preset="joystick">🕹️ Joystick<small>Stick + Pedals</small></button>

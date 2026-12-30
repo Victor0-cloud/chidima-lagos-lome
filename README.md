@@ -16,6 +16,8 @@ npm run dev
 
 Open http://127.0.0.1:4317
 
+Public pages: `/` (game), `/guide`, `/route`, `/faq`, `/advertise`, `/impact`, `/contact`, `/terms`, `/privacy`, `/refund`. Crawler files: `/robots.txt`, `/sitemap.xml`, `/llms.txt`. Canonical host: `https://www.ridechidima.fun`.
+
 ```bash
 npm test
 npm run build

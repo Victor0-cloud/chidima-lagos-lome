@@ -1,0 +1,82 @@
+/* Crawlable homepage for no-JS visitors and search/AI crawlers. Hidden once the game boots. */
+html.js #seo-home { display: none !important; }
+html:not(.js) #app { display: none; }
+html:not(.js),
+html:not(.js) body {
+  width: auto;
+  height: auto;
+  min-height: 100%;
+  overflow: auto;
+  background: #8ec5fc;
+  touch-action: auto;
+}
+html:not(.js) * {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+#seo-home {
+  --ink: #14233b;
+  --ink-2: #0a1526;
+  --cream: #fff8ec;
+  --cream-2: #ffe7bd;
+  --amber: #f59e0b;
+  font-family: "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
+  color: var(--ink);
+  line-height: 1.55;
+  background: linear-gradient(180deg, #5aa6ee 0%, #8ec5fc 26%, #ffe7bd 70%, #fff3d6 100%);
+}
+#seo-home * { box-sizing: border-box; }
+#seo-home a { color: #b45309; font-weight: 800; }
+#seo-home img { max-width: 100%; display: block; }
+#seo-home .wrap { width: min(1080px, 100% - 28px); margin: 0 auto; }
+#seo-home .road { height: 14px; background: repeating-linear-gradient(90deg, #facc15 0 40px, transparent 40px 70px) center/100% 4px no-repeat, #1f2937; border-top: 3px solid var(--ink); border-bottom: 3px solid var(--ink); }
+#seo-home header.top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 14px 0; }
+#seo-home .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); }
+#seo-home .badge { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: #ff4d12; color: #fff; font-weight: 900; border: 3px solid var(--ink); box-shadow: 0 3px 0 var(--ink-2); }
+#seo-home .brand b { display: block; font-size: 19px; font-weight: 900; line-height: 1.1; }
+#seo-home .brand small { display: block; font-size: 12px; font-weight: 700; opacity: .8; }
+#seo-home header.top nav { margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; }
+#seo-home .pill,
+#seo-home header.top nav a { display: inline-block; padding: 7px 14px; border-radius: 999px; border: 3px solid var(--ink); background: var(--cream); color: var(--ink); text-decoration: none; font-weight: 800; font-size: 14px; box-shadow: 0 3px 0 var(--ink-2); }
+#seo-home header.top nav a[aria-current] { background: linear-gradient(180deg, #fbbf24, #f59e0b); }
+#seo-home .pill.go { background: linear-gradient(180deg, #34d399, #16a34a); color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,.25); }
+#seo-home .pill.amber { background: linear-gradient(180deg, #fde68a, #f59e0b); }
+#seo-home .slab { background: linear-gradient(180deg, #fff8ec, #ffe7bd); border: 3px solid var(--ink); border-radius: 18px; box-shadow: 0 5px 0 var(--ink-2), 0 10px 24px rgba(10,21,38,.18), inset 0 2px 0 rgba(255,255,255,.7); padding: 22px; }
+#seo-home .hero { display: grid; grid-template-columns: 1.05fr 1fr; gap: 22px; align-items: center; margin: 8px 0 26px; }
+#seo-home .kicker { margin: 0 0 6px; font-size: 12px; font-weight: 900; letter-spacing: .14em; text-transform: uppercase; color: #b45309; }
+#seo-home h1 { margin: 0 0 10px; font-size: clamp(30px, 5vw, 50px); line-height: 1.04; font-weight: 900; }
+#seo-home h2 { margin: 0 0 12px; font-size: clamp(22px, 3vw, 30px); font-weight: 900; }
+#seo-home h3 { margin: 0 0 6px; font-size: 18px; font-weight: 900; }
+#seo-home .lead { font-size: 17px; font-weight: 600; margin: 0 0 16px; }
+#seo-home .cta { display: flex; flex-wrap: wrap; gap: 10px; }
+#seo-home .shot { border: 3px solid var(--ink); border-radius: 16px; overflow: hidden; box-shadow: 0 5px 0 var(--ink-2); background: #0a1526; margin: 0; }
+#seo-home .shot img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
+#seo-home .shot figcaption { padding: 7px 12px; background: var(--ink); color: var(--cream); font-size: 12.5px; font-weight: 700; }
+#seo-home section { margin: 0 0 26px; }
+#seo-home .grid { display: grid; gap: 14px; }
+#seo-home .g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#seo-home .g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#seo-home .card { background: #fff; border: 3px solid var(--ink); border-radius: 16px; padding: 16px; box-shadow: 0 4px 0 var(--ink-2); }
+#seo-home .card p { margin: 6px 0 0; font-size: 14px; font-weight: 600; }
+#seo-home .tag { display: inline-block; padding: 2px 10px; border-radius: 999px; border: 2px solid var(--ink); font-size: 11px; font-weight: 900; letter-spacing: .04em; background: #fde68a; }
+#seo-home .steps { counter-reset: s; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 0; margin: 0; }
+#seo-home .steps li { list-style: none; background: #fff; border: 3px solid var(--ink); border-radius: 14px; padding: 14px; font-weight: 600; font-size: 14px; box-shadow: 0 3px 0 var(--ink-2); }
+#seo-home .steps li::before { counter-increment: s; content: counter(s); display: grid; place-items: center; width: 30px; height: 30px; margin-bottom: 6px; border-radius: 50%; background: var(--amber); border: 2px solid var(--ink); font-weight: 900; }
+#seo-home .faq details { background: #fff; border: 3px solid var(--ink); border-radius: 14px; padding: 12px 16px; margin: 0 0 10px; box-shadow: 0 3px 0 var(--ink-2); }
+#seo-home .faq summary { cursor: pointer; font-weight: 900; }
+#seo-home .faq p { margin: 8px 0 0; font-weight: 600; }
+#seo-home .notice { padding: 12px 16px; border: 2px dashed #b45309; border-radius: 14px; background: #fff1d6; font-weight: 700; font-size: 14.5px; }
+#seo-home footer.site { margin-top: 34px; padding: 18px 0 30px; border-top: 3px solid var(--ink); background: #fff1d6; }
+#seo-home footer.site .wrap { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; font-size: 14px; font-weight: 700; }
+#seo-home footer.site nav { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-left: auto; }
+#seo-home footer.site a { color: var(--ink); text-decoration: none; font-weight: 800; }
+#seo-home .muted { color: #475569; font-weight: 600; font-size: 13.5px; }
+@media (max-width: 860px) {
+  #seo-home .hero, #seo-home .g2 { grid-template-columns: 1fr; }
+  #seo-home .g3, #seo-home .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 520px) {
+  #seo-home .g3, #seo-home .steps { grid-template-columns: 1fr; }
+  #seo-home header.top nav { margin-left: 0; }
+}

@@ -1257,6 +1257,7 @@ body { overflow: hidden; touch-action: none; }
   overflow: auto;
 }
 .title-card { max-width: 420px; }
+.title-card a { pointer-events: auto; color: #b45309; font-weight: 800; }
 @media (min-width: 860px) {
   .title-card { top: 18px; bottom: auto; left: 18px; }
 }

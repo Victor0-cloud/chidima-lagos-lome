@@ -24,6 +24,7 @@ describe('Coin Store legal & support static pages', () => {
         expect(html).toContain(snippet);
       }
       expect(html).toContain('href="/"');
+      expect(html).toContain(`href="https://www.ridechidima.fun/${page.slug}"`);
     });
   }
 });

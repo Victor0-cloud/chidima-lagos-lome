@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Ride Chidima">
+  <rect width="512" height="512" rx="96" fill="#ff4d12"/>
+  <rect x="28" y="28" width="456" height="456" rx="76" fill="none" stroke="#14233b" stroke-width="20"/>
+  <path d="M96 320h320l-32 64H128z" fill="#14233b"/>
+  <path d="M128 320l32-96h192l32 96" fill="none" stroke="#14233b" stroke-width="28" stroke-linejoin="round"/>
+  <circle cx="176" cy="384" r="28" fill="#fff8ec" stroke="#14233b" stroke-width="12"/>
+  <circle cx="336" cy="384" r="28" fill="#fff8ec" stroke="#14233b" stroke-width="12"/>
+</svg>

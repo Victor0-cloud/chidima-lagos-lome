@@ -54,10 +54,11 @@ section { margin: 0 0 26px; }
 .cities { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 0; padding: 0; list-style: none; }
 .cities li { padding: 6px 12px; border-radius: 999px; background: #fff; border: 2px solid var(--ink); font-weight: 800; font-size: 14px; }
 .cities li span { color: #64748b; font-weight: 700; font-size: 12px; }
+.table-scroll { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; font-weight: 600; background: #fff; border: 3px solid var(--ink); border-radius: 14px; overflow: hidden; }
 th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid #14233b1f; vertical-align: top; }
 th { background: var(--ink); color: var(--cream); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
-.steps { counter-reset: s; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.steps { counter-reset: s; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 0; margin: 0; }
 .steps li { list-style: none; background: #fff; border: 3px solid var(--ink); border-radius: 14px; padding: 14px; font-weight: 600; font-size: 14px; box-shadow: 0 3px 0 var(--ink-2); }
 .steps li::before { counter-increment: s; content: counter(s); display: grid; place-items: center; width: 30px; height: 30px; margin-bottom: 6px; border-radius: 50%; background: var(--amber); border: 2px solid var(--ink); font-weight: 900; }
 .notice { padding: 12px 16px; border: 2px dashed #b45309; border-radius: 14px; background: #fff1d6; font-weight: 700; font-size: 14.5px; }
