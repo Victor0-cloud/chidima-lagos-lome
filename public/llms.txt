@@ -1,0 +1,41 @@
+# Ride Chidima
+
+> Ride Chidima is a free 3D browser driving game. Chidima Anudu and Uju drive an orange SUV from Lagos, Nigeria, to Dakar, Senegal, across eleven West African countries. Canonical site: https://www.ridechidima.fun/
+
+Ride Chidima (also called Chidima or RideChidima) is a mobile- and desktop-friendly Three.js road-trip game. Day 1 starts in a Lagos compound. The crew crosses Nigeria, Benin, Togo, Burkina Faso, Ghana, Côte d'Ivoire, Liberia, Guinea, Mali, The Gambia, and Senegal.
+
+The game is free to play in a web browser. No account is required. Progress is saved in the browser. Optional coin packs are not on sale yet. In-game charity and campaign totals marked SAMPLE are preview figures, not donations.
+
+## Play
+
+- [Play Ride Chidima](https://www.ridechidima.fun/): Start the Lagos-to-Dakar drive
+- [How to play](https://www.ridechidima.fun/guide): Controls, drivers, fuel, borders, and trip systems
+- [Lagos to Dakar route](https://www.ridechidima.fun/route): Eleven countries, towns, fan stops, and landmarks
+- [FAQ](https://www.ridechidima.fun/faq): Short answers about the game, route, and play
+
+## How the game works
+
+- Chidima Anudu drives fast and aggressive. Uju drives cautious and precise, with tighter steering and lower fuel use.
+- Players swap drivers when stopped. Swap is free at fuel pumps, borders, and fan stops.
+- Desktop controls: WASD or arrow keys, H for horn, P or Esc to pause.
+- Touch controls: Pedals, Wheel, or Slide.
+- The SUV starts with $1,200 travel cash, 80 litres of fuel, and a 200-litre tank.
+- The trip includes fuel pumps, border checks, roadside scenarios, and country fan stops.
+
+## Route
+
+Lagos → Badagry → Cotonou → Lomé → Ouagadougou → Accra → Abidjan / Grand-Bassam → Monrovia → Kindia → Bamako → Serrekunda / Banjul → Dakar.
+
+## Other pages
+
+- [Advertise](https://www.ridechidima.fun/advertise): LED billboards, building banners, and the SUV decal
+- [Impact](https://www.ridechidima.fun/impact): Planned cancer and autism giving; $0.00 collected so far
+- [Contact](https://www.ridechidima.fun/contact): Player support and booking questions
+- [Terms](https://www.ridechidima.fun/terms)
+- [Privacy](https://www.ridechidima.fun/privacy)
+- [Refunds](https://www.ridechidima.fun/refund)
+
+## Optional
+
+- Contact: Dtechx944@gmail.com
+- Advertising: wordsay37@gmail.com
